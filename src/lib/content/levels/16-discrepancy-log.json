@@ -1,0 +1,50 @@
+{
+  "id": "16-discrepancy-log",
+  "order": 16,
+  "translations": {
+    "de": {
+      "title": "Abweichungsprotokoll",
+      "department": "Prüfstelle",
+      "description": "Beide Abteilungen bestreiten, für die Differenz verantwortlich zu sein. Notiere, wie weit ihre Zahlen auseinanderliegen. Bei Gleichstand wird der Vorgang mangels Streitwert geschlossen.",
+      "objective": "Lies immer zwei Pakete. Gib den Abstand zwischen ihren Werten als positive Zahl aus. Sind beide Werte gleich, überspringe das Paar."
+    },
+    "en": {
+      "title": "Discrepancy Log",
+      "department": "Inspection Office",
+      "description": "Both departments deny responsibility for the difference. Record how far their figures diverge. If they match, close the case for lack of a dispute.",
+      "objective": "Read two packages at a time. Output the positive difference between their values. Skip the pair if the readings match."
+    }
+  },
+  "legacy": false,
+  "source": { "game": "Human Resource Machine", "level": 11, "url": "https://github.com/atesgoral/hrm-level-data/blob/main/index.json#L2402-L2438" },
+  "additionalHints": [
+    {
+      "de": "Vergleiche zuerst die beiden Werte. Ziehe dann den kleineren vom größeren ab, damit der Abstand positiv ist. Bei Gleichheit kannst du das Paar überspringen.",
+      "en": "Compare the two values first. Subtract the smaller from the larger to get a positive difference. If they are equal, you can skip the pair."
+    }
+  ],
+  "facts": [],
+  "availableOps": ["input", "output", "store", "load", "sub", "jump", "jumpZero", "jumpNegative"],
+  "unlocks": [],
+  "memorySlots": [0, 1],
+  "testPlan": {
+    "input": { "kind": "integers", "min": -9, "max": 9, "unique": false },
+    "expectedOutput": "input => input.flatMap((first, index) => { if (index % 2 !== 0 || first === input[index + 1]) return []; return [Math.abs(first - input[index + 1])]; })",
+    "inputMultiple": 2,
+    "visibleLength": 6,
+    "hiddenLengths": [2, 4, 8, 10],
+    "benchmarkInputs": [
+      [7,-2,-4,3,5,5],
+      [0,0,9,-9,-8,2,6,6,-3,-9]
+    ],
+    "edgeInputs": [
+      [0,0,-3,-3]
+    ]
+  },
+  "challenge": { "size": 13, "speed": 71 },
+  "examples": [
+    { "inbox": [7, -2, -4, 3, 5, 5], "outbox": [9, 7] },
+    { "inbox": [0, 0, -3, -3], "outbox": [] }
+  ],
+  "environment": "filter"
+}

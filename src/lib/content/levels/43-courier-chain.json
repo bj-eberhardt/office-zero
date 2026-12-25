@@ -1,0 +1,166 @@
+{
+  "id": "43-courier-chain",
+  "order": 43,
+  "translations": {
+    "de": {
+      "title": "Botenkette",
+      "department": "Registratur",
+      "description": "Im Register steht, wohin die Hauspost die Anlage weitergereicht hat. Jeder Vermerk nennt die nächste Station. Ruth verfolgt den Weg, bis sie den ursprünglichen Übergabevermerk findet.",
+      "objective": "Lies je eine Startadresse und die Höchstzahl der Stationen. Gib ab der Startadresse den Buchstaben der Station aus. Das Feld direkt danach enthält die Adresse der nächsten Station. Folge ihr bis zur Höchstzahl oder bis die nächste Adresse negativ ist. Bei Höchstzahl 0 gib nichts aus."
+    },
+    "en": {
+      "title": "Courier Chain",
+      "department": "Records Archive",
+      "description": "The index records where internal mail sent the attachment. Each entry points to the next stop. Ruth follows the trail to find the original handover instructions.",
+      "objective": "Read a starting address and a maximum number of stops. Starting at that address, output the stop's letter. The next memory slot holds the address of the next stop. Follow it until you reach the maximum or the next address is negative. For a maximum of 0, output nothing."
+    }
+  },
+  "legacy": false,
+  "source": {
+    "game": "Human Resource Machine",
+    "level": 37,
+    "url": "https://github.com/atesgoral/hrm-level-data/blob/main/index.json"
+  },
+  "facts": [
+    {
+      "title": {
+        "de": "Verkettete Liste",
+        "en": "Linked lists"
+      },
+      "text": {
+        "de": "In einer verketteten Liste enthält jeder Knoten einen Wert und den Verweis auf den nächsten Knoten. Folgen von Adresse zu Adresse kostet O(k) Zeit für k Stationen, ohne die Liste vorher zu kopieren.",
+        "en": "Each node in a linked list stores a value and a reference to the next node. Following k links takes O(k) time without copying the list first."
+      }
+    }
+  ],
+  "availableOps": [
+    "input",
+    "output",
+    "store",
+    "load",
+    "jump",
+    "jumpZero",
+    "jumpNegative",
+    "bumpUp",
+    "bumpDown"
+  ],
+  "unlocks": [],
+  "memorySlots": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24
+  ],
+  "initialMemory": {
+    "0": "B",
+    "1": 12,
+    "3": "A",
+    "4": 17,
+    "7": "T",
+    "8": -1,
+    "12": "O",
+    "13": 3,
+    "17": "C",
+    "18": 20,
+    "20": "E",
+    "21": 7
+  },
+  "allowIndirect": true,
+  "challenge": {
+    "size": 14,
+    "speed": 174
+  },
+  "examples": [
+    {
+      "inbox": [
+        3,
+        2,
+        12,
+        8,
+        0,
+        0
+      ],
+      "outbox": [
+        "A",
+        "C",
+        "O",
+        "A",
+        "C",
+        "E",
+        "T"
+      ]
+    }
+  ],
+  "environment": "archive",
+  "testPlan": {
+    "input": {
+      "kind": "generated",
+      "generate": "(len,draw)=>Array.from({length:len},(_,i)=>i%2?draw(8):[0,3,7,12,17,20][draw(6)])"
+    },
+    "expectedOutput": "(a,m)=>a.flatMap((start,i)=>{if(i%2)return [];const out=[];for(let limit=a[i+1];limit>0&&start>=0;limit--){out.push(m[start]);start=m[start+1];}return out;})",
+    "inputMultiple": 2,
+    "visibleLength": 6,
+    "hiddenLengths": [
+      12
+    ],
+    "benchmarkInputs": [
+      [
+        3,
+        2,
+        12,
+        8,
+        0,
+        0
+      ],
+      [
+        7,
+        4,
+        20,
+        1,
+        0,
+        3,
+        17,
+        5,
+        3,
+        0,
+        12,
+        2
+      ]
+    ],
+    "edgeInputs": [
+      [
+        7,
+        4
+      ],
+      [
+        20,
+        0
+      ],
+      [
+        0,
+        9
+      ]
+    ]
+  }
+}

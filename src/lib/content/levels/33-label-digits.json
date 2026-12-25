@@ -1,0 +1,142 @@
+{
+  "id": "33-label-digits",
+  "order": 33,
+  "translations": {
+    "de": {
+      "title": "Ziffern für das Etikett",
+      "department": "Buchhaltung",
+      "description": "Die Hauspost findet die Kartons. Vor der Weitergabe brauchen sie neue Etiketten, damit die Registratur die Inventarnummern lesen kann. Die Nummern stehen noch auf den Packzetteln. Der Nadeldrucker braucht ihre Ziffern einzeln.",
+      "objective": "Jedes Paket enthält eine Inventarnummer. Gib zuerst die Anzahl ihrer Ziffern aus, dann jede Ziffer einzeln von links nach rechts. Für die Nummer 0 gib zuerst 1 und dann 0 aus."
+    },
+    "en": {
+      "title": "Label Digits",
+      "department": "Accounting",
+      "description": "The mailroom has found the cartons. They need fresh labels so Records can read the inventory numbers. The numbers are still on the packing slips. The dot-matrix printer takes them one digit at a time.",
+      "objective": "Each package contains an inventory number. Output its digit count first, then each digit separately from left to right. For the number 0, output 1 followed by 0."
+    }
+  },
+  "legacy": false,
+  "source": {
+    "game": "Human Resource Machine",
+    "level": 38,
+    "url": "https://github.com/atesgoral/hrm-level-data/blob/main/index.json"
+  },
+  "additionalHints": [
+    {
+      "de": "Arbeite mit den Stellenwerten 100, 10 und 1. Zähle durch wiederholtes Abziehen, wie oft jeder Stellenwert in den Rest passt; diese Anzahl ist die nächste Ziffer. Für die Eingabe 0 gib trotzdem zuerst die Ziffernanzahl 1 aus.",
+      "en": "Work with place values 100, 10 and 1. Repeatedly subtract each place value from the remainder; the number of subtractions is the next digit. For input 0, still output a digit count of 1 first."
+    }
+  ],
+  "facts": [
+    {
+      "title": {
+        "de": "Stellenwertsystem",
+        "en": "Place value"
+      },
+      "text": {
+        "de": "In 406 steht die 4 für vier Hunderter, die 0 für null Zehner und die 6 für sechs Einer. Die 0 an der Zehnerstelle zählt als eine der drei Ziffern.",
+        "en": "In 406, the 4 stands for four hundreds, the 0 for zero tens, and the 6 for six ones. The 0 in the tens place is one of the three digits."
+      }
+    }
+  ],
+  "availableOps": [
+    "input",
+    "output",
+    "store",
+    "load",
+    "add",
+    "sub",
+    "jump",
+    "jumpZero",
+    "jumpNegative",
+    "bumpUp"
+  ],
+  "unlocks": [],
+  "memorySlots": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "initialMemory": {
+    "4": 0,
+    "5": 1,
+    "6": 10,
+    "7": 100
+  },
+  "challenge": {
+    "size": 40,
+    "speed": 458
+  },
+  "examples": [
+    {
+      "inbox": [
+        406,
+        29,
+        0,
+        8
+      ],
+      "outbox": [
+        3,
+        4,
+        0,
+        6,
+        2,
+        2,
+        9,
+        1,
+        0,
+        1,
+        8
+      ]
+    }
+  ],
+  "environment": "accounting",
+  "testPlan": {
+    "input": {
+      "kind": "integers",
+      "min": 0,
+      "max": 999,
+      "unique": false
+    },
+    "expectedOutput": "a=>a.flatMap(x=>{const digits=[...String(x)].map(Number);return[digits.length,...digits];})",
+    "visibleLength": 4,
+    "hiddenLengths": [
+      8
+    ],
+    "benchmarkInputs": [
+      [
+        406,
+        29,
+        0,
+        8
+      ],
+      [
+        1,
+        10,
+        101,
+        49,
+        99,
+        270,
+        5,
+        0
+      ]
+    ],
+    "edgeInputs": [
+      [
+        10,
+        100,
+        101
+      ],
+      [
+        900,
+        90,
+        9
+      ]
+    ]
+  }
+}

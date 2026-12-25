@@ -1,0 +1,560 @@
+{
+  "01-the-intake-switch": [
+    {
+      "id": "01-the-intake-switch.open",
+      "speaker": "mara",
+      "action": "open-letter"
+    },
+    {
+      "id": "01-the-intake-switch.reveal",
+      "speaker": "mara"
+    },
+    {
+      "id": "01-the-intake-switch.return",
+      "speaker": "mara"
+    }
+  ],
+  "02-the-recurring-file": [
+    {
+      "id": "02-the-recurring-file.1",
+      "speaker": "mara"
+    }
+  ],
+  "03-stamp-order": [
+    {
+      "id": "03-stamp-order.1",
+      "speaker": "mara"
+    },
+    {
+      "id": "03-stamp-order.2",
+      "speaker": "mara"
+    }
+  ],
+  "04-the-interim-archive": [
+    {
+      "id": "04-the-interim-archive.1",
+      "speaker": "ruth"
+    }
+  ],
+  "05-one-chair-two-receipts": [
+    {
+      "id": "05-one-chair-two-receipts.1",
+      "speaker": "toni"
+    }
+  ],
+  "06-triple-pricing": [
+    {
+      "id": "06-triple-pricing.1",
+      "speaker": "toni"
+    },
+    {
+      "id": "06-triple-pricing.2",
+      "speaker": "toni"
+    }
+  ],
+  "07-four-and-eight": [
+    {
+      "id": "07-four-and-eight.1",
+      "speaker": "mara"
+    },
+    {
+      "id": "07-four-and-eight.2",
+      "speaker": "toni"
+    }
+  ],
+  "08-the-zero-point": [
+    {
+      "id": "08-the-zero-point.1",
+      "speaker": "mara"
+    },
+    {
+      "id": "08-the-zero-point.2",
+      "speaker": "toni",
+      "action": "handoff"
+    }
+  ],
+  "09-double-advance": [
+    {
+      "id": "09-double-advance.1",
+      "speaker": "toni"
+    }
+  ],
+  "10-two-rates": [
+    {
+      "id": "10-two-rates.1",
+      "speaker": "toni"
+    },
+    {
+      "id": "10-two-rates.2",
+      "speaker": "mara"
+    }
+  ],
+  "11-adjustment-entries": [
+    {
+      "id": "11-adjustment-entries.1",
+      "speaker": "toni"
+    }
+  ],
+  "12-balance-makeover": [
+    {
+      "id": "12-balance-makeover.1",
+      "speaker": "toni"
+    },
+    {
+      "id": "12-balance-makeover.2",
+      "speaker": "ruth"
+    }
+  ],
+  "13-double-booking": [
+    {
+      "id": "13-double-booking.1",
+      "speaker": "ruth"
+    },
+    {
+      "id": "13-double-booking.2",
+      "speaker": "mara"
+    }
+  ],
+  "14-peak-and-range": [
+    {
+      "id": "14-peak-and-range.1",
+      "speaker": "toni"
+    }
+  ],
+  "15-the-office-oracle": [
+    {
+      "id": "15-the-office-oracle.1",
+      "speaker": "toni"
+    }
+  ],
+  "16-discrepancy-log": [
+    {
+      "id": "16-discrepancy-log.1",
+      "speaker": "toni"
+    },
+    {
+      "id": "16-discrepancy-log.2",
+      "speaker": "ruth"
+    }
+  ],
+  "17-letter-distance": [
+    {
+      "id": "17-letter-distance.1",
+      "speaker": "ruth"
+    },
+    {
+      "id": "17-letter-distance.2",
+      "speaker": "mara"
+    },
+    {
+      "id": "17-letter-distance.3",
+      "speaker": "ruth"
+    }
+  ],
+  "18-correcting-the-scan-order": [
+    {
+      "id": "18-correcting-the-scan-order.1",
+      "speaker": "ruth"
+    }
+  ],
+  "19-descending-check-run": [
+    {
+      "id": "19-descending-check-run.1",
+      "speaker": "ruth"
+    },
+    {
+      "id": "19-descending-check-run.2",
+      "speaker": "toni"
+    },
+    {
+      "id": "19-descending-check-run.3",
+      "speaker": "ruth",
+      "action": "handoff"
+    }
+  ],
+  "20-batch-closeout": [
+    {
+      "id": "20-batch-closeout.1",
+      "speaker": "toni"
+    }
+  ],
+  "21-batch-ledger": [
+    {
+      "id": "21-batch-ledger.1",
+      "speaker": "toni"
+    }
+  ],
+  "22-batch-minimum": [
+    {
+      "id": "22-batch-minimum.1",
+      "speaker": "ruth"
+    },
+    {
+      "id": "22-batch-minimum.2",
+      "speaker": "toni"
+    },
+    {
+      "id": "22-batch-minimum.3",
+      "speaker": "mara"
+    }
+  ],
+  "23-negative-balance-report": [
+    {
+      "id": "23-negative-balance-report.1",
+      "speaker": "toni"
+    },
+    {
+      "id": "23-negative-balance-report.2",
+      "speaker": "mara"
+    }
+  ],
+  "24-alert-and-all-clear": [
+    {
+      "id": "24-alert-and-all-clear.1",
+      "speaker": "toni"
+    },
+    {
+      "id": "24-alert-and-all-clear.2",
+      "speaker": "mara"
+    }
+  ],
+  "25-bulk-order": [
+    {
+      "id": "25-bulk-order.1",
+      "speaker": "toni"
+    },
+    {
+      "id": "25-bulk-order.2",
+      "speaker": "mara"
+    }
+  ],
+  "26-packing-order": [
+    {
+      "id": "26-packing-order.1",
+      "speaker": "mara"
+    },
+    {
+      "id": "26-packing-order.2",
+      "speaker": "ruth"
+    }
+  ],
+  "27-staircase-sum": [
+    {
+      "id": "27-staircase-sum.1",
+      "speaker": "mara"
+    },
+    {
+      "id": "27-staircase-sum.2",
+      "speaker": "toni"
+    }
+  ],
+  "28-growth-schedule": [
+    {
+      "id": "28-growth-schedule.1",
+      "speaker": "mara"
+    },
+    {
+      "id": "28-growth-schedule.2",
+      "speaker": "toni"
+    }
+  ],
+  "29-the-middle-reading": [
+    {
+      "id": "29-the-middle-reading.1",
+      "speaker": "mara"
+    },
+    {
+      "id": "29-the-middle-reading.2",
+      "speaker": "toni"
+    }
+  ],
+  "30-three-package-sort": [
+    {
+      "id": "30-three-package-sort.1",
+      "speaker": "toni"
+    },
+    {
+      "id": "30-three-package-sort.2",
+      "speaker": "mara"
+    }
+  ],
+  "31-carton-audit": [
+    {
+      "id": "31-carton-audit.1",
+      "speaker": "mara"
+    },
+    {
+      "id": "31-carton-audit.2",
+      "speaker": "ruth"
+    }
+  ],
+  "32-warehouse-coordinates": [
+    {
+      "id": "32-warehouse-coordinates.1",
+      "speaker": "ruth"
+    },
+    {
+      "id": "32-warehouse-coordinates.2",
+      "speaker": "mara"
+    }
+  ],
+  "33-label-digits": [
+    {
+      "id": "33-label-digits.1",
+      "speaker": "mara"
+    },
+    {
+      "id": "33-label-digits.2",
+      "speaker": "ruth",
+      "action": "handoff"
+    }
+  ],
+  "34-channel-codes": [
+    {
+      "id": "34-channel-codes.1",
+      "speaker": "ruth"
+    },
+    {
+      "id": "34-channel-codes.2",
+      "speaker": "toni"
+    }
+  ],
+  "35-stock-entries": [
+    {
+      "id": "35-stock-entries.1",
+      "speaker": "mara"
+    },
+    {
+      "id": "35-stock-entries.2",
+      "speaker": "ruth"
+    }
+  ],
+  "36-stamp-ring": [
+    {
+      "id": "36-stamp-ring.1",
+      "speaker": "ruth"
+    }
+  ],
+  "37-warehouse-inscription": [
+    {
+      "id": "37-warehouse-inscription.1",
+      "speaker": "ruth"
+    },
+    {
+      "id": "37-warehouse-inscription.2",
+      "speaker": "mara"
+    }
+  ],
+  "38-reverse-stamp-run": [
+    {
+      "id": "38-reverse-stamp-run.1",
+      "speaker": "ruth"
+    },
+    {
+      "id": "38-reverse-stamp-run.2",
+      "speaker": "mara"
+    }
+  ],
+  "39-stock-report": [
+    {
+      "id": "39-stock-report.1",
+      "speaker": "ruth"
+    },
+    {
+      "id": "39-stock-report.2",
+      "speaker": "toni"
+    }
+  ],
+  "40-vowel-filter-run": [
+    {
+      "id": "40-vowel-filter-run.1",
+      "speaker": "ruth"
+    },
+    {
+      "id": "40-vowel-filter-run.2",
+      "speaker": "mara"
+    }
+  ],
+  "41-duplicate-records": [
+    {
+      "id": "41-duplicate-records.1",
+      "speaker": "mara"
+    },
+    {
+      "id": "41-duplicate-records.2",
+      "speaker": "ruth"
+    }
+  ],
+  "42-alphabetical-priority": [
+    {
+      "id": "42-alphabetical-priority.1",
+      "speaker": "ruth"
+    },
+    {
+      "id": "42-alphabetical-priority.2",
+      "speaker": "mara"
+    }
+  ],
+  "43-courier-chain": [
+    {
+      "id": "43-courier-chain.1",
+      "speaker": "ruth"
+    },
+    {
+      "id": "43-courier-chain.2",
+      "speaker": "toni",
+      "action": "handoff"
+    }
+  ],
+  "44-factor-register": [
+    {
+      "id": "44-factor-register.1",
+      "speaker": "toni"
+    },
+    {
+      "id": "44-factor-register.2",
+      "speaker": "mara"
+    }
+  ],
+  "45-sorting-central": [
+    {
+      "id": "45-sorting-central.1",
+      "speaker": "mara"
+    },
+    {
+      "id": "45-sorting-central.2",
+      "speaker": "toni"
+    },
+    {
+      "id": "45-sorting-central.3",
+      "speaker": "ruth"
+    }
+  ],
+  "46-deadline-extension": [
+    {
+      "id": "46-deadline-extension.1",
+      "speaker": "toni"
+    },
+    {
+      "id": "46-deadline-extension.2",
+      "speaker": "mara"
+    }
+  ],
+  "47-return-date": [
+    {
+      "id": "47-return-date.1",
+      "speaker": "mara"
+    },
+    {
+      "id": "47-return-date.2",
+      "speaker": "toni"
+    }
+  ],
+  "48-weekly-workload": [
+    {
+      "id": "48-weekly-workload.1",
+      "speaker": "toni"
+    },
+    {
+      "id": "48-weekly-workload.2",
+      "speaker": "ruth"
+    }
+  ],
+  "49-two-registers": [
+    {
+      "id": "49-two-registers.1",
+      "speaker": "ruth"
+    },
+    {
+      "id": "49-two-registers.2",
+      "speaker": "mara",
+      "action": "handoff"
+    }
+  ],
+  "50-appointment-book": [
+    {
+      "id": "50-appointment-book.1",
+      "speaker": "mara"
+    },
+    {
+      "id": "50-appointment-book.2",
+      "speaker": "toni"
+    },
+    {
+      "id": "50-appointment-book.3",
+      "speaker": "ruth"
+    }
+  ],
+  "51-the-fine-print": [
+    {
+      "id": "51-the-fine-print.1",
+      "speaker": "mara"
+    },
+    {
+      "id": "51-the-fine-print.2",
+      "speaker": "toni"
+    },
+    {
+      "id": "51-the-fine-print.3",
+      "speaker": "ruth"
+    }
+  ],
+  "52-full-version-on-request": [
+    {
+      "id": "52-full-version-on-request.1",
+      "speaker": "ruth"
+    },
+    {
+      "id": "52-full-version-on-request.2",
+      "speaker": "mara"
+    }
+  ],
+  "53-room-in-the-register": [
+    {
+      "id": "53-room-in-the-register.1",
+      "speaker": "ruth"
+    },
+    {
+      "id": "53-room-in-the-register.2",
+      "speaker": "toni"
+    }
+  ],
+  "54-number-verified": [
+    {
+      "id": "54-number-verified.1",
+      "speaker": "toni"
+    },
+    {
+      "id": "54-number-verified.2",
+      "speaker": "ruth"
+    }
+  ],
+  "55-which-side-is-the-front": [
+    {
+      "id": "55-which-side-is-the-front.1",
+      "speaker": "ruth"
+    },
+    {
+      "id": "55-which-side-is-the-front.2",
+      "speaker": "toni"
+    },
+    {
+      "id": "55-which-side-is-the-front.3",
+      "speaker": "mara"
+    }
+  ],
+  "56-closed-by-head-office": [
+    {
+      "id": "56-closed-by-head-office.1",
+      "speaker": "mara"
+    },
+    {
+      "id": "56-closed-by-head-office.2",
+      "speaker": "toni"
+    },
+    {
+      "id": "56-closed-by-head-office.3",
+      "speaker": "ruth"
+    }
+  ]
+}

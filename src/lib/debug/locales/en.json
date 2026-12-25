@@ -1,0 +1,16 @@
+{
+  "title": "Debug",
+  "progressTitle": "Debug profile progress",
+  "apply": "Load solution",
+  "applySpeed": "Load fastest known solution",
+  "auto": "Load solution on level change",
+  "unlock": "Unlock all levels",
+  "workerHintShown": "Character hint: shown",
+  "workerHintUnshown": "Character hint: not shown",
+  "resetProfile": "Reset debug profile",
+  "exit": "Exit debug",
+  "error": "No valid reference solution is available.",
+  "legacy": "Original puzzle",
+  "inspired": "HRM-inspired",
+  "original": "Original Office Zero puzzle"
+}

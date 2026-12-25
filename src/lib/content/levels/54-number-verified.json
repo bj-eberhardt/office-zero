@@ -1,0 +1,145 @@
+{
+  "id": "54-number-verified",
+  "order": 54,
+  "translations": {
+    "de": {
+      "title": "Nummer geprüft",
+      "department": "Zahlenbüro",
+      "description": "Die Kennungen passen wieder ins Register. Auf den gedruckten Aktennummern fehlt manchmal ein Strich, und die Zentrale hat schon zwei Kisten reklamiert. Toni soll die aufgedruckten Prüfziffern mit den Nummern abgleichen.",
+      "objective": "Lies pro Akte vier Ziffern und danach die aufgedruckte Prüfziffer. Addiere die erste Ziffer, das Dreifache der zweiten, die dritte und das Dreifache der vierten. Gib den Rest bei Division der Summe durch 10 aus. Gib danach 1 aus, wenn der Rest mit der aufgedruckten Prüfziffer übereinstimmt, sonst 0."
+    },
+    "en": {
+      "title": "Number Verified",
+      "department": "Numbers Office",
+      "description": "The codes fit the register again. Some of the printed case numbers are smudged, and head office has already queried two cartons. Toni has to check the printed check digits against the case numbers.",
+      "objective": "Read four digits per case, then the printed check digit. Add the first digit, three times the second, the third and three times the fourth. Output the remainder when that total is divided by 10. Then output 1 if it matches the printed check digit, or 0 otherwise."
+    }
+  },
+  "additionalHints": [
+    {
+      "de": "Speichere eine Ziffer, die dreifach zählt, und addiere sie zweimal zu sich selbst. Die 10 für MOD liegt in Feld 0.",
+      "en": "Store each digit with a weight of three and add it to itself twice. Slot 0 holds the 10 for MOD."
+    }
+  ],
+  "facts": [
+    {
+      "title": {
+        "de": "Prüfziffern mit Modulo",
+        "en": "Check digits with modulo"
+      },
+      "text": {
+        "de": "Eine gewichtete Summe modulo 10 erzeugt eine kompakte Prüfziffer. Sie erkennt viele Eingabefehler, aber nicht jeden möglichen Fehler und ist kein kryptografischer Schutz.",
+        "en": "A weighted sum modulo 10 produces a compact check digit. It catches many input errors, but not every possible error, and it is not cryptographic protection."
+      }
+    }
+  ],
+  "availableOps": [
+    "input",
+    "output",
+    "store",
+    "load",
+    "add",
+    "sub",
+    "mod",
+    "jump",
+    "jumpZero"
+  ],
+  "unlocks": [],
+  "memorySlots": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "initialMemory": {
+    "0": 10,
+    "3": 0,
+    "4": 1
+  },
+  "environment": "accounting",
+  "challenge": {
+    "size": 28,
+    "speed": 77
+  },
+  "examples": [
+    {
+      "inbox": [
+        0,
+        2,
+        7,
+        4,
+        5,
+        0,
+        2,
+        7,
+        4,
+        6
+      ],
+      "outbox": [
+        5,
+        1,
+        5,
+        0
+      ]
+    }
+  ],
+  "testPlan": {
+    "input": {
+      "kind": "generated",
+      "generate": "(len,draw)=>Array.from({length:len/5},()=>{const digits=Array.from({length:4},()=>draw(10));const expected=(digits[0]+3*digits[1]+digits[2]+3*digits[3])%10;return [...digits,draw(2)===0?expected:(expected+1+draw(9))%10];}).flat()"
+    },
+    "expectedOutput": "a=>a.flatMap((first,index)=>{if(index%5!==0)return [];const expected=(first+3*a[index+1]+a[index+2]+3*a[index+3])%10;return [expected,Number(expected===a[index+4])];})",
+    "inputMultiple": 5,
+    "visibleLength": 10,
+    "hiddenLengths": [
+      5,
+      15,
+      20
+    ],
+    "benchmarkInputs": [
+      [
+        0,
+        1,
+        2,
+        0,
+        5,
+        8,
+        7,
+        9,
+        8,
+        3
+      ],
+      [
+        9,
+        9,
+        0,
+        3,
+        5
+      ]
+    ],
+    "edgeInputs": [
+      [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        9
+      ],
+      [
+        9,
+        9,
+        9,
+        9,
+        2
+      ]
+    ]
+  }
+}

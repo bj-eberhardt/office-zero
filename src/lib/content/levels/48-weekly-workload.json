@@ -1,0 +1,142 @@
+{
+  "id": "48-weekly-workload",
+  "order": 48,
+  "translations": {
+    "de": {
+      "title": "Wochenlast",
+      "department": "Zahlenbüro",
+      "description": "Die sieben Fächer füllen sich. Toni soll berichten, an welchen Tagen sich die Fälle stapeln. Der Zentrale ist wichtig, dass auch Tage ohne Arbeit vollständig dokumentiert werden.",
+      "objective": "Jedes Paket nennt eine Tagesnummer ab 0. Zähle pro Wochentag die Pakete. Der Rest bei Division durch 7 bestimmt den Wochentag, mit 0 für Montag. Warte mit der Ausgabe, bis das Band leer ist. Gib dann sieben Anzahlen von Montag bis Sonntag aus, auch die Nullen."
+    },
+    "en": {
+      "title": "Weekly Workload",
+      "department": "Numbers Office",
+      "description": "Cases are piling up in the seven trays. Toni has to report which days are busiest. Head office insists that days without any work must also be fully documented.",
+      "objective": "Each package gives a day number starting at 0. Count the packages for each weekday. The remainder after division by 7 gives the weekday, with 0 for Monday. Wait until the belt is empty, then output all seven counts from Monday to Sunday, including zeros."
+    }
+  },
+  "introHint": {
+    "de": "Prüfe das Band vor INPUT mit JUMP EMPTY. So erreichst du die Schlussausgabe, wenn das letzte Paket verarbeitet ist.",
+    "en": "Use JUMP EMPTY before INPUT to check the belt. That way you can reach the final output after processing the last package."
+  },
+  "facts": [
+    {
+      "title": {
+        "de": "Histogramm mit fester Größe",
+        "en": "A fixed-size histogram"
+      },
+      "text": {
+        "de": "Ein Histogramm speichert für jede Kategorie einen Zähler. Hier gibt es nur sieben Wochentage, daher bleibt der Speicherbedarf konstant; n Eingaben lassen sich in O(n) Zeit zählen.",
+        "en": "A histogram stores a counter for each category. With only seven weekdays, its storage stays constant; n inputs can be counted in O(n) time."
+      }
+    }
+  ],
+  "availableOps": [
+    "input",
+    "output",
+    "store",
+    "load",
+    "mod",
+    "jump",
+    "jumpEmpty",
+    "bumpUp"
+  ],
+  "unlocks": [
+    "jumpEmpty"
+  ],
+  "memorySlots": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "initialMemory": {
+    "0": 0,
+    "1": 0,
+    "2": 0,
+    "3": 0,
+    "4": 0,
+    "5": 0,
+    "6": 0,
+    "7": 7
+  },
+  "allowIndirect": true,
+  "environment": "accounting",
+  "challenge": {
+    "size": 20,
+    "speed": 96
+  },
+  "examples": [
+    {
+      "inbox": [
+        0,
+        7,
+        3,
+        10
+      ],
+      "outbox": [
+        2,
+        0,
+        0,
+        2,
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "testPlan": {
+    "input": {
+      "kind": "integers",
+      "min": 0,
+      "max": 63,
+      "unique": false
+    },
+    "expectedOutput": "a=>{const counts=Array(7).fill(0);for(const day of a)counts[day%7]++;return counts;}",
+    "visibleLength": 4,
+    "hiddenLengths": [
+      1,
+      7,
+      10
+    ],
+    "benchmarkInputs": [
+      [
+        0,
+        13,
+        20,
+        45
+      ],
+      [
+        6,
+        7,
+        14,
+        1,
+        8,
+        19,
+        26
+      ]
+    ],
+    "edgeInputs": [
+      [],
+      [
+        6,
+        13,
+        20
+      ],
+      [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    ]
+  }
+}

@@ -1,0 +1,80 @@
+name: Release Office Zero
+
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-master
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pages: read
+    outputs:
+      published: ${{ steps.publish.outputs.published }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26.5.0'
+          cache: npm
+      - run: npm ci
+      - name: Prepare version commit and tag
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "release+github-actions[bot]@users.noreply.github.com"
+          npm version minor -m "Release v%s"
+      - uses: actions/configure-pages@v5
+        id: pages
+      - run: npm run build
+        env:
+          PUBLIC_SITE_URL: ${{ steps.pages.outputs.base_url }}
+      - name: Package production files
+        run: |
+          mv build dist
+          version=$(node -p "require('./package.json').version")
+          sha=$(git rev-parse --short HEAD)
+          archive="office-zero-$version-$sha.zip"
+          (cd dist && zip -qr "../$archive" .)
+          echo "TAG=v$version" >> "$GITHUB_ENV"
+          echo "ARCHIVE=$archive" >> "$GITHUB_ENV"
+          echo "SHORT_SHA=$sha" >> "$GITHUB_ENV"
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+      - name: Publish version commit, tag and GitHub release
+        id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git
+          if [[ "$(git ls-remote --exit-code origin refs/heads/master | cut -f1)" != "$GITHUB_SHA" ]]; then
+            echo "A newer push superseded this build."
+            exit 0
+          fi
+          git push --atomic origin HEAD:refs/heads/master "refs/tags/$TAG"
+          gh release create "$TAG" "$ARCHIVE" --verify-tag --title "Office Zero $TAG ($SHORT_SHA)" --generate-notes
+          echo "published=true" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: release
+    if: needs.release.outputs.published == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment

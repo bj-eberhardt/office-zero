@@ -1,0 +1,118 @@
+{
+  "id": "52-full-version-on-request",
+  "order": 52,
+  "translations": {
+    "de": {
+      "title": "Langfassung auf Anforderung",
+      "department": "Registratur",
+      "description": "Die Zentrale prüft die Anlagen zum Vertrag. Ruths altes Register speichert gleiche Buchstaben als Kürzel mit Anzahl. Für den Etikettendruck verlangt die Zentrale die Kennungen ausgeschrieben.",
+      "objective": "Lies immer zwei Pakete. Das erste enthält einen Buchstaben, das zweite seine Anzahl. Gib den Buchstaben genau so oft aus, wie die Anzahl angibt. Bearbeite die Paare in Eingabereihenfolge. Aus A, 3, B, 2 wird AAABB."
+    },
+    "en": {
+      "title": "Full Version on Request",
+      "department": "Records",
+      "description": "Head office is reviewing the contract attachments. Ruth's old register stores repeated letters as a letter and a count. Head office wants the codes spelled out for the label printer.",
+      "objective": "Read two packages at a time. The first contains a letter, the second its count. Output that letter exactly as many times as the count says. Process the pairs in input order. A, 3, B, 2 becomes AAABB."
+    }
+  },
+  "additionalHints": [
+    {
+      "de": "Lege Buchstabe und Anzahl in zwei verschiedene Felder. Lade den Buchstaben für jede Ausgabe erneut und zähle danach die verbleibenden Ausgaben herunter.",
+      "en": "Put the letter and count in two separate slots. Reload the letter for each output, then count down how many copies remain."
+    }
+  ],
+  "facts": [
+    {
+      "title": {
+        "de": "Lauflängenkodierung dekodieren",
+        "en": "Decoding run-length encoding"
+      },
+      "text": {
+        "de": "Bei der Lauflängenkodierung steht ein Wert zusammen mit seiner Wiederholungszahl. Beim Dekodieren wird jedes Paar zu einer Folge; die Ausgabelänge ist die Summe aller Zähler.",
+        "en": "Run-length encoding stores a value together with its repetition count. Decoding expands each pair into a run; the output length is the sum of all counts."
+      }
+    }
+  ],
+  "availableOps": [
+    "input",
+    "output",
+    "store",
+    "load",
+    "jump",
+    "jumpZero",
+    "bumpDown"
+  ],
+  "unlocks": [],
+  "memorySlots": [
+    0,
+    1
+  ],
+  "environment": "archive",
+  "challenge": {
+    "size": 9,
+    "speed": 82
+  },
+  "examples": [
+    {
+      "inbox": [
+        "A",
+        3,
+        "B",
+        2
+      ],
+      "outbox": [
+        "A",
+        "A",
+        "A",
+        "B",
+        "B"
+      ]
+    }
+  ],
+  "testPlan": {
+    "input": {
+      "kind": "generated",
+      "generate": "(len,draw)=>{const pairs=len/2;let remaining=16;let previous=-1;return Array.from({length:pairs},(_,index)=>{const count=1+draw(remaining-(pairs-index-1));remaining-=count;previous=(previous+1+draw(3))%4;return ['ABKM'[previous],count];}).flat();}"
+    },
+    "expectedOutput": "a=>a.flatMap((letter,index)=>index%2===0?Array(a[index+1]).fill(letter):[])",
+    "inputMultiple": 2,
+    "visibleLength": 4,
+    "hiddenLengths": [
+      2,
+      6,
+      12,
+      32
+    ],
+    "benchmarkInputs": [
+      [
+        "A",
+        1,
+        "B",
+        4
+      ],
+      [
+        "K",
+        4,
+        "A",
+        1,
+        "M",
+        3
+      ]
+    ],
+    "edgeInputs": [
+      [],
+      [
+        "A",
+        16
+      ],
+      [
+        "B",
+        1,
+        "A",
+        1,
+        "B",
+        1
+      ]
+    ]
+  }
+}

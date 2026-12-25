@@ -1,0 +1,52 @@
+{
+  "id": "02-the-recurring-file",
+  "order": 2,
+  "translations": {
+    "de": {
+      "title": "Die wiederkehrende Akte",
+      "department": "Poststelle 0",
+      "description": "Die Zentrale will unser Büro auflösen. Wir wissen angeblich von nichts und schicken jetzt einfach jede Post der Zentrale heimlich zurück. Mal sehen, was passiert.",
+      "objective": "Leite jede eingehende Sendung unverändert weiter. Wenn keine mehr kommt, bist du fertig."
+    },
+    "en": {
+      "title": "The Recurring File",
+      "department": "Mailroom 0",
+      "description": "Head office wants to shut our office down. We supposedly know nothing, so we're quietly sending every piece of mail from head office straight back. Let's see what happens.",
+      "objective": "Forward each incoming item unchanged. When no more arrive, you're done."
+    }
+  },
+  "legacy": true,
+  "source": { "game": "Human Resource Machine", "level": 2, "url": "https://github.com/atesgoral/hrm-level-data/blob/main/index.json#L2086-L2115" },
+  "facts": [],
+  "availableOps": ["input", "output", "jump"],
+  "unlocks": ["jump"],
+  "memorySlots": [],
+  "feedback": {
+    "hints": [
+      {
+        "id": "levels.loop.repeatUntilEmpty",
+        "error": "program-ended-early",
+        "test": "hidden",
+        "text": {
+          "de": "Nutze JUMP, um den Ablauf zu wiederholen, bis das Eingangsband leer ist.",
+          "en": "Use JUMP to repeat the workflow until the input belt is empty."
+        }
+      }
+    ]
+  },
+  "testPlan": {
+    "input": { "kind": "integers", "min": -9, "max": 9, "unique": true },
+    "expectedOutput": "input => [...input]",
+    "visibleLength": 3,
+    "hiddenLengths": [4, 1, 2, 5, 6, 7, 8, 13],
+    "benchmarkInputs": [
+      [-9,0,9],
+      [2,-6,0,9]
+    ]
+  },
+  "challenge": { "size": 3, "speed": 16 },
+  "examples": [
+    { "inbox": [2, -6, 0, 9], "outbox": [2, -6, 0, 9] }
+  ],
+  "environment": "mailroom"
+}

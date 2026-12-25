@@ -1,0 +1,173 @@
+{
+  "id": "37-warehouse-inscription",
+  "order": 37,
+  "translations": {
+    "de": {
+      "title": "Schriftzug aus dem Lager",
+      "department": "Registratur",
+      "description": "An den Prüfzeichen erkennt Ruth, welcher alte Ablagestreifen zum Laufzettel gehört. Beim Abschreiben wurden nur die Anfangspositionen der Vermerke übernommen. Für die Suche braucht sie den Wortlaut.",
+      "objective": "Jedes Paket nennt ein Startfeld. Gib ab dort die Buchstaben aus den aufeinanderfolgenden Speicherfeldern bis zur ersten 0 aus. Gib anschließend die Anzahl der Buchstaben aus. Steht im Startfeld 0, gib nur die Anzahl 0 aus."
+    },
+    "en": {
+      "title": "Warehouse Inscription",
+      "department": "Records Archive",
+      "description": "Ruth uses the inspection marks to identify the index strip that belongs to the routing slip. Only the starting positions of its notes were copied into the register. To search for them, she needs the wording.",
+      "objective": "Each package gives a starting slot. Output the letters from successive slots up to the first 0. Then output the number of letters. If the starting slot holds 0, output only the count 0."
+    }
+  },
+  "legacy": false,
+  "source": {
+    "game": "Human Resource Machine",
+    "level": 30,
+    "url": "https://github.com/atesgoral/hrm-level-data/blob/main/index.json"
+  },
+  "facts": [],
+  "availableOps": [
+    "input",
+    "output",
+    "store",
+    "load",
+    "jump",
+    "jumpZero",
+    "bumpUp"
+  ],
+  "unlocks": [],
+  "memorySlots": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24
+  ],
+  "initialMemory": {
+    "0": "A",
+    "1": "K",
+    "2": "T",
+    "3": "E",
+    "4": 0,
+    "5": "M",
+    "6": "A",
+    "7": "P",
+    "8": "P",
+    "9": "E",
+    "10": 0,
+    "11": "P",
+    "12": "O",
+    "13": "S",
+    "14": "T",
+    "15": 0,
+    "16": "S",
+    "17": "I",
+    "18": "E",
+    "19": "G",
+    "20": "E",
+    "21": 0
+  },
+  "allowIndirect": true,
+  "challenge": {
+    "size": 13,
+    "speed": 353
+  },
+  "examples": [
+    {
+      "inbox": [
+        0,
+        6,
+        9,
+        16,
+        21
+      ],
+      "outbox": [
+        "A",
+        "K",
+        "T",
+        "E",
+        4,
+        "A",
+        "P",
+        "P",
+        "E",
+        4,
+        "E",
+        1,
+        "S",
+        "I",
+        "E",
+        "G",
+        "E",
+        5,
+        0
+      ]
+    }
+  ],
+  "environment": "archive",
+  "testPlan": {
+    "input": {
+      "kind": "choices",
+      "values": [
+        0,
+        1,
+        4,
+        5,
+        6,
+        9,
+        10,
+        12,
+        16,
+        19,
+        21
+      ],
+      "unique": false
+    },
+    "expectedOutput": "(a,m)=>a.flatMap(addr=>{const word=[];while(m[addr]!==0)word.push(m[addr++]);return[...word,word.length];})",
+    "visibleLength": 5,
+    "hiddenLengths": [
+      10
+    ],
+    "benchmarkInputs": [
+      [
+        0,
+        5,
+        12,
+        19,
+        21
+      ],
+      [
+        1,
+        4,
+        6,
+        9,
+        10,
+        12,
+        16,
+        19,
+        21,
+        0
+      ]
+    ],
+    "edgeInputs": [
+      [9],
+      [4,10]
+    ]
+  }
+}

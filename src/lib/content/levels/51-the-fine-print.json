@@ -1,0 +1,156 @@
+{
+  "id": "51-the-fine-print",
+  "order": 51,
+  "translations": {
+    "de": {
+      "title": "Das Kleingedruckte",
+      "department": "Abwicklungsstelle",
+      "description": "Der Terminplan ist fertig. Der Verlängerungsvertrag passt aber auf keine Seite im Portal. Die Präambel besteht laut Ruth ohnehin nur aus BLABLABLA. An ihr darf Toni ausprobieren, wie viel Platz man ohne Vokale gewinnt.",
+      "objective": "Jedes Paket enthält einen Buchstaben. Gib alle Buchstaben außer A, E, I, O und U in derselben Reihenfolge aus. Die fünf Vokale liegen in den Speicherfeldern 0 bis 4. Aus BLABLABLA wird BLBLBL."
+    },
+    "en": {
+      "title": "The Fine Print",
+      "department": "Wind-down Desk",
+      "description": "The schedule is ready, but the extension contract won't fit on the portal's one-page form. According to Ruth, the preamble is just BLABLABLA anyway. Toni can use it to test how much space he saves by removing the vowels.",
+      "objective": "Each package contains a letter. Output every letter except A, E, I, O and U in its original order. The five vowels are in memory slots 0 to 4. BLABLABLA becomes BLBLBL."
+    }
+  },
+  "additionalHints": [
+    {
+      "de": "Speichere den ursprünglichen Buchstaben. Lade ihn vor jedem Vergleich neu und ziehe mit SUB den nächsten Vokal aus dem Speicher ab. Ein Ergebnis von 0 bedeutet, dass es derselbe Buchstabe ist.",
+      "en": "Save the original letter. Reload it before each comparison and use SUB to subtract the next vowel in memory. A result of 0 means the letters match."
+    }
+  ],
+  "facts": [],
+  "availableOps": [
+    "input",
+    "output",
+    "store",
+    "load",
+    "sub",
+    "jump",
+    "jumpZero",
+    "jumpNegative",
+    "bumpUp"
+  ],
+  "unlocks": [],
+  "memorySlots": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "initialMemory": {
+    "0": "A",
+    "1": "E",
+    "2": "I",
+    "3": "O",
+    "4": "U",
+    "7": 0,
+    "8": 5
+  },
+  "allowIndirect": true,
+  "environment": "filter",
+  "challenge": {
+    "size": 13,
+    "speed": 599
+  },
+  "examples": [
+    {
+      "inbox": [
+        "B",
+        "L",
+        "A",
+        "B",
+        "L",
+        "A",
+        "B",
+        "L",
+        "A"
+      ],
+      "outbox": [
+        "B",
+        "L",
+        "B",
+        "L",
+        "B",
+        "L"
+      ]
+    }
+  ],
+  "testPlan": {
+    "input": {
+      "kind": "generated",
+      "generate": "(len,draw)=>len===9?[...'BLABLABLA']:Array.from({length:len},()=> 'AEIOUBLMNRTXYZ'[draw(14)])"
+    },
+    "expectedOutput": "a=>a.filter(letter=>!'AEIOU'.includes(letter))",
+    "visibleLength": 9,
+    "hiddenLengths": [
+      5,
+      12,
+      16
+    ],
+    "benchmarkInputs": [
+      [
+        "B",
+        "E",
+        "L",
+        "A",
+        "I",
+        "N",
+        "O",
+        "Z",
+        "U"
+      ],
+      [
+        "Z",
+        "U",
+        "Y",
+        "I",
+        "L",
+        "O",
+        "K",
+        "A",
+        "X",
+        "E",
+        "B",
+        "B"
+      ]
+    ],
+    "edgeInputs": [
+      [],
+      [
+        "A",
+        "E",
+        "I",
+        "O",
+        "U"
+      ],
+      [
+        "Z",
+        "Z",
+        "Y",
+        "Y",
+        "L",
+        "L"
+      ],
+      [
+        "E",
+        "U",
+        "R",
+        "O",
+        "V",
+        "I",
+        "S",
+        "I",
+        "O",
+        "N"
+      ]
+    ]
+  }
+}

@@ -1,0 +1,207 @@
+<script lang="ts">
+  import { afterUpdate, onMount } from 'svelte';
+  import type { Instruction } from '#lib/core/types';
+  import { isJump, jumpTargetIndex } from '#lib/core/jumpTargets';
+  import { jumpColor } from './jumpColors';
+
+  export let instructions: Instruction[];
+  export let hidden = false;
+  export let onTarget: (source: string, target: string) => void;
+
+  type Edge = { id: string; top: number; bottom: number; left: number; right: number };
+  type Drag = {
+    id: string; pointer: number; x: number; y: number; target: string | null; handle: Element;
+    originX: number; originY: number; moved: boolean;
+  };
+  let svg: SVGSVGElement;
+  let edges: Edge[] = [];
+  let width = 0;
+  let height = 0;
+  let drag: Drag | null = null;
+
+  $: edgeById = new Map(edges.map((edge) => [edge.id, edge]));
+  $: snap = drag?.moved && drag.target ? edgeById.get(drag.target) : undefined;
+  $: connections = layoutConnections(instructions, edgeById, drag, width, height);
+  $: snapColor = connections.find(({ moving }) => moving)?.color;
+
+  function layoutConnections(instructions: Instruction[], edgeById: Map<string, Edge>, drag: Drag | null, width: number, height: number) {
+    const targetCounts = new Map<string, number>();
+    const jumps = instructions.filter(({ op }) => isJump(op)).flatMap((instruction) => {
+      const source = edgeById.get(instruction.id);
+      if (!source) return [];
+      const moving = drag?.moved && drag.id === instruction.id ? drag : null;
+      const targetId = moving ? moving.target : instructions[jumpTargetIndex(instructions, instruction.operand)]?.id;
+      const target = targetId ? edgeById.get(targetId) : undefined;
+      if (!target && !moving) return [];
+      if (target) targetCounts.set(target.id, (targetCounts.get(target.id) ?? 0) + 1);
+      return [{ instruction, source, target, moving }];
+    });
+
+    const targetRanks = new Map<string, number>();
+    return jumps.map(({ instruction, source, target, moving }, index) => {
+      const startX = source.right + 13;
+      const startY = (source.top + source.bottom) / 2;
+      const approachLength = 22;
+      let endX = target?.right ?? Math.min(width - approachLength - 12, Math.max(12, moving?.x ?? startX));
+      let endY = target?.top ?? Math.min(height - 4, Math.max(4, moving?.y ?? startY));
+
+      if (target) {
+        const count = targetCounts.get(target.id) ?? 1;
+        const rank = targetRanks.get(target.id) ?? 0;
+        targetRanks.set(target.id, rank + 1);
+        if (count > 1) {
+          // Keep the fan close to its edge, including when several arrows share the first row.
+          const spread = Math.min(22, (count - 1) * 12);
+          endY = Math.max(0, target.top - spread / 2) + (spread * rank) / (count - 1);
+          if (count > 3) endX += (rank % 2) * 13;
+        }
+      }
+
+      const approachX = endX + approachLength;
+      const rail = Math.min(width - 5, Math.max(startX, approachX) + 26 + index % 3 * 6);
+      return {
+        id: instruction.id,
+        label: instruction.jumpLabel,
+        color: jumpColor(instruction.jumpLabel),
+        path: `M ${startX} ${startY} C ${rail} ${startY}, ${rail} ${endY}, ${approachX} ${endY} L ${endX} ${endY}`,
+        arrowheadTransform: `translate(${endX} ${endY})`,
+        targetLine: target ? instructions.findIndex(({ id }) => id === target.id) + 1 : undefined,
+        moving: Boolean(moving),
+      };
+    });
+  }
+
+  function measure() {
+    const list = svg?.parentElement;
+    if (!list) return;
+    width = list.clientWidth;
+    height = list.clientHeight;
+    const next = Array.from(list.querySelectorAll<HTMLElement>('[data-instruction-id]'), (row) => ({
+      id: row.dataset.instructionId!,
+      top: row.offsetTop,
+      bottom: row.offsetTop + row.offsetHeight,
+      left: row.offsetLeft,
+      right: row.offsetLeft + row.offsetWidth,
+    }));
+    if (JSON.stringify(next) !== JSON.stringify(edges)) edges = next;
+  }
+
+  onMount(() => {
+    const observer = new ResizeObserver(measure);
+    if (svg.parentElement) observer.observe(svg.parentElement);
+    measure();
+    return () => observer.disconnect();
+  });
+  afterUpdate(measure);
+
+  function locate(event: PointerEvent) {
+    const bounds = svg.getBoundingClientRect();
+    const x = event.clientX - bounds.left;
+    const y = event.clientY - bounds.top;
+    if (!edges.length || x < 0 || x > width || y < 0 || y > edges[edges.length - 1].bottom) return { x, y, target: null };
+    const closest = edges.reduce((best, edge) => Math.abs(edge.top - y) < Math.abs(best.top - y) ? edge : best);
+    return { x, y, target: closest.id };
+  }
+
+  export function start(event: PointerEvent, id: string) {
+    if (event.button !== 0 || drag || !(event.currentTarget instanceof Element)) return;
+    event.preventDefault();
+    const handle = event.currentTarget;
+    if (handle instanceof HTMLElement) handle.focus({ preventScroll: true });
+    handle.setPointerCapture(event.pointerId);
+    measure();
+    drag = {
+      id, pointer: event.pointerId, handle, ...locate(event),
+      originX: event.clientX, originY: event.clientY, moved: false,
+    };
+  }
+
+  function move(event: PointerEvent) {
+    if (!drag || drag.pointer !== event.pointerId) return;
+    if (!drag.moved && Math.hypot(event.clientX - drag.originX, event.clientY - drag.originY) < 4) return;
+    drag = { ...drag, ...locate(event), moved: true };
+  }
+
+  function cancel() {
+    if (drag?.handle.hasPointerCapture(drag.pointer)) drag.handle.releasePointerCapture(drag.pointer);
+    drag = null;
+  }
+
+  function finish(event: PointerEvent) {
+    if (!drag || drag.pointer !== event.pointerId) return;
+    const { id, moved } = drag;
+    const target = moved ? locate(event).target : null;
+    cancel();
+    if (target) onTarget(id, target);
+  }
+
+  function pointerCancel(event: PointerEvent) {
+    if (drag?.pointer === event.pointerId) cancel();
+  }
+</script>
+
+<svelte:window
+  on:pointermove={move}
+  on:pointerup={finish}
+  on:pointercancel={pointerCancel}
+  on:blur={cancel}
+  on:keydown={(event) => { if (event.key === 'Escape') cancel(); }}
+/>
+
+<svg class="jump-connections" bind:this={svg} aria-hidden="true">
+  {#if !hidden}
+    {#if snap}
+      <rect
+        data-testid="jump-snap-edge"
+        data-target-line={instructions.findIndex(({ id }) => id === snap?.id) + 1}
+        x={snap.left + 4}
+        y={snap.top - 2}
+        width={snap.right - snap.left - 12}
+        height="4"
+        rx="2"
+        class="snap-edge"
+        fill={snapColor}
+      />
+    {/if}
+    {#each connections as connection (connection.id)}
+      <path
+        data-testid="jump-arrow"
+        data-jump-label={connection.label}
+        data-target-line={connection.targetLine}
+        class:moving={connection.moving}
+        class="connection"
+        stroke={connection.color}
+        d={connection.path}
+      />
+    {/each}
+    {#each connections as connection (connection.id)}
+      <!-- svelte-ignore a11y_no_static_element_interactions (The jump button provides the keyboard and screen-reader control for this same action.) -->
+      <polygon
+        data-testid="jump-arrowhead"
+        data-jump-label={connection.label}
+        data-target-line={connection.targetLine}
+        class="arrowhead"
+        fill={connection.color}
+        points="0,0 13,-7 13,7"
+        transform={connection.arrowheadTransform}
+        on:pointerdown={(event) => start(event, connection.id)}
+      />
+    {/each}
+  {/if}
+</svg>
+
+<style>
+  .jump-connections { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+  .connection { fill: none; stroke-width: 2; stroke-linecap: round; }
+  .moving { stroke-width: 3; }
+  .arrowhead {
+    stroke: #121d1e;
+    stroke-width: 3;
+    stroke-linejoin: round;
+    paint-order: stroke fill;
+    pointer-events: visiblePainted;
+    touch-action: none;
+    cursor: grab;
+  }
+  .arrowhead:active { cursor: grabbing; }
+</style>

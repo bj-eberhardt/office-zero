@@ -1,0 +1,103 @@
+{
+  "id": "14-peak-and-range",
+  "order": 14,
+  "translations": {
+    "de": {
+      "title": "Spitzenwert und Spanne",
+      "department": "Prüfstelle",
+      "description": "Zwei Messstäbe zeigen den Wasserstand im Aktenkeller relativ zur Markierung an. Auch Werte unter null sind möglich.",
+      "objective": "Lies je zwei Messwerte. Gib zuerst den höheren Wasserstand und danach den Abstand zwischen den beiden Werten aus."
+    },
+    "en": {
+      "title": "Peak and Range",
+      "department": "Inspection Office",
+      "description": "Two gauges measure the water level in the records cellar relative to a reference mark. Readings can be below zero.",
+      "objective": "Read two measurements at a time. Output the higher water level, followed by the difference between the readings."
+    }
+  },
+  "legacy": false,
+  "source": {
+    "game": "Human Resource Machine",
+    "level": 14,
+    "url": "https://github.com/atesgoral/hrm-level-data/blob/main/index.json"
+  },
+  "facts": [],
+  "availableOps": [
+    "input",
+    "output",
+    "store",
+    "load",
+    "sub",
+    "jump",
+    "jumpNegative"
+  ],
+  "unlocks": [],
+  "memorySlots": [
+    0,
+    1,
+    2
+  ],
+  "challenge": {
+    "size": 17,
+    "speed": 122
+  },
+  "examples": [
+    {
+      "inbox": [
+        -7,
+        -2,
+        4,
+        1,
+        3,
+        3
+      ],
+      "outbox": [
+        -2,
+        5,
+        4,
+        3,
+        3,
+        0
+      ]
+    }
+  ],
+  "environment": "accounting",
+  "testPlan": {
+    "input": {
+      "kind": "integers",
+      "min": -9,
+      "max": 9,
+      "unique": false
+    },
+    "expectedOutput": "a=>a.flatMap((x,i)=>i%2?[]:[Math.max(x,a[i+1]),Math.abs(x-a[i+1])])",
+    "inputMultiple": 2,
+    "visibleLength": 6,
+    "hiddenLengths": [
+      12
+    ],
+    "benchmarkInputs": [
+      [
+        -7,
+        -2,
+        4,
+        1,
+        3,
+        3
+      ],
+      [
+        -9,
+        9,
+        8,
+        -8,
+        0,
+        0,
+        -4,
+        -1,
+        5,
+        5,
+        6,
+        2
+      ]
+    ]
+  }
+}

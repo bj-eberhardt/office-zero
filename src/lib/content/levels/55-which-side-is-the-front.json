@@ -1,0 +1,194 @@
+{
+  "id": "55-which-side-is-the-front",
+  "order": 55,
+  "translations": {
+    "de": {
+      "title": "Vorderseite unklar",
+      "department": "Prüfbüro",
+      "description": "Der alte Einzug liest die Kennung rückwärts, wenn der Streifen falsch herum eingelegt wird. Ruth sortiert für den Test die Kennungen aus, bei denen das gar nicht auffallen würde. Die Bedienungsanleitung lag auch verkehrt herum im Einzug.",
+      "objective": "Lies eine Kennung aus einem bis zwölf Buchstaben. Gib genau eine 1 aus, wenn die Kennung vorwärts und rückwärts gleich lautet, sonst eine 0. RADAR ergibt 1, POST ergibt 0."
+    },
+    "en": {
+      "title": "Which Side Is the Front?",
+      "department": "Inspection Office",
+      "description": "The old feeder reads a code backwards when the strip goes in the wrong way. Ruth sets aside the codes where nobody would notice, so they can run a proper test. They found the operating manual the wrong way round in the feeder too.",
+      "objective": "Read one code made up of one to twelve letters. Output exactly one 1 if the code reads the same forwards and backwards, or one 0 otherwise. RADAR gives 1 and POST gives 0."
+    }
+  },
+  "additionalHints": [
+    {
+      "de": "Speichere die Kennung in aufeinanderfolgenden Feldern. Vergleiche dann das erste und letzte Feld und schiebe beide Adressen nach innen. Sobald sie sich treffen oder kreuzen, sind alle nötigen Paare geprüft.",
+      "en": "Store the code in consecutive slots. Then compare the first and last slots and move both addresses inwards. Once they meet or cross, all necessary pairs have been checked."
+    }
+  ],
+  "facts": [
+    {
+      "title": {
+        "de": "Palindrom",
+        "en": "Palindromes"
+      },
+      "text": {
+        "de": "Ein Palindrom liest sich vorwärts und rückwärts gleich. Es genügt, spiegelbildliche Zeichenpaare bis zur Mitte zu vergleichen: O(n) Zeit und O(1) zusätzliche Variablen, abgesehen vom gespeicherten Wort.",
+        "en": "A palindrome reads the same forwards and backwards. Compare mirrored character pairs up to the middle: O(n) time and O(1) extra variables, apart from the stored word."
+      }
+    }
+  ],
+  "availableOps": [
+    "input",
+    "output",
+    "store",
+    "load",
+    "sub",
+    "jump",
+    "jumpZero",
+    "jumpNegative",
+    "jumpEmpty",
+    "bumpUp",
+    "bumpDown"
+  ],
+  "unlocks": [],
+  "memorySlots": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+  ],
+  "initialMemory": {
+    "12": 0,
+    "13": 0,
+    "14": 1,
+    "15": 0
+  },
+  "allowIndirect": true,
+  "environment": "filter",
+  "challenge": {
+    "size": 23,
+    "speed": 212
+  },
+  "examples": [
+    {
+      "inbox": [
+        "R",
+        "A",
+        "D",
+        "A",
+        "R"
+      ],
+      "outbox": [
+        1
+      ]
+    },
+    {
+      "inbox": [
+        "P",
+        "O",
+        "S",
+        "T"
+      ],
+      "outbox": [
+        0
+      ]
+    }
+  ],
+  "testPlan": {
+    "input": {
+      "kind": "generated",
+      "generate": "(len,draw)=>{const alphabet='ABKLMORT';const front=Array.from({length:Math.ceil(len/2)},()=>alphabet[draw(alphabet.length)]);const word=[...front,...front.slice(0,Math.floor(len/2)).reverse()];if(len>1&&draw(2)===0){const index=(len-1)-draw(Math.floor(len/2));word[index]=alphabet[(alphabet.indexOf(word[index])+1+draw(alphabet.length-1))%alphabet.length];}return word;}"
+    },
+    "expectedOutput": "a=>[Number(a.every((letter,index)=>letter===a[a.length-1-index]))]",
+    "visibleLength": 7,
+    "hiddenLengths": [
+      1,
+      2,
+      4,
+      5,
+      8,
+      11,
+      12
+    ],
+    "benchmarkInputs": [
+      [
+        "R",
+        "A",
+        "D",
+        "A",
+        "R"
+      ],
+      [
+        "A",
+        "B",
+        "C",
+        "C",
+        "B",
+        "A"
+      ],
+      [
+        "P",
+        "O",
+        "S",
+        "T"
+      ],
+      [
+        "A",
+        "B",
+        "C",
+        "K",
+        "B",
+        "A"
+      ]
+    ],
+    "edgeInputs": [
+      [
+        "A"
+      ],
+      [
+        "O",
+        "T",
+        "T",
+        "O"
+      ],
+      [
+        "A",
+        "B",
+        "C",
+        "A"
+      ],
+      [
+        "A",
+        "B",
+        "C",
+        "X",
+        "D",
+        "C",
+        "B",
+        "A"
+      ],
+      [
+        "A",
+        "B",
+        "K",
+        "L",
+        "M",
+        "O",
+        "O",
+        "M",
+        "L",
+        "K",
+        "B",
+        "A"
+      ]
+    ]
+  }
+}

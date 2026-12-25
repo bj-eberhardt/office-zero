@@ -1,0 +1,119 @@
+{
+  "id": "28-growth-schedule",
+  "order": 28,
+  "translations": {
+    "de": {
+      "title": "Wachstumsstaffel",
+      "department": "Buchhaltung",
+      "description": "Mara will den Rücktransport erst mit kleinen Ladungen proben. Der Lagerleiter hat für jeden Wagen eine Höchstzahl notiert. Manche Wagen haben bereits eine Höchstzahl, aber noch keine Räder.",
+      "objective": "Jedes Paket nennt eine Obergrenze für die Ladung. Gib aus der Folge 1, 2, 3, 5, 8 … alle Zahlen bis zur Obergrenze aus. Jede Zahl nach 1 und 2 ist die Summe der beiden davor. Bei einer Grenze von 0 gib nichts aus."
+    },
+    "en": {
+      "title": "Growth Schedule",
+      "department": "Accounting",
+      "description": "Mara wants to rehearse the collection with small loads first. The warehouse manager has written down a capacity for each trolley. Some trolleys already have a capacity on paper and are still waiting for wheels.",
+      "objective": "Each package gives a load limit. Output the sequence 1, 2, 3, 5, 8 … without exceeding that limit. After 1 and 2, each number is the sum of the previous two. For a limit of 0, output nothing."
+    }
+  },
+  "legacy": false,
+  "source": {
+    "game": "Human Resource Machine",
+    "level": 22,
+    "url": "https://github.com/atesgoral/hrm-level-data/blob/main/index.json"
+  },
+  "facts": [
+    {
+      "title": {
+        "de": "Fibonacci-Folge",
+        "en": "The Fibonacci sequence"
+      },
+      "text": {
+        "de": "Fibonacci-Folgen können unterschiedlich beginnen. Hier starten sie mit 1 und 2; danach ist jede Zahl die Summe der beiden vorherigen. Zwei gespeicherte Werte reichen, um die Folge weiterzuführen.",
+        "en": "Fibonacci sequences can have different starting values. This one begins with 1 and 2; each next value is the sum of the previous two. Two stored values are enough to continue it."
+      }
+    }
+  ],
+  "availableOps": [
+    "input",
+    "output",
+    "store",
+    "load",
+    "add",
+    "sub",
+    "jump",
+    "jumpNegative"
+  ],
+  "unlocks": [],
+  "memorySlots": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "initialMemory": {
+    "4": 1,
+    "5": 2
+  },
+  "challenge": {
+    "size": 19,
+    "speed": 617
+  },
+  "examples": [
+    {
+      "inbox": [
+        0,
+        1,
+        8,
+        15
+      ],
+      "outbox": [
+        1,
+        1,
+        2,
+        3,
+        5,
+        8,
+        1,
+        2,
+        3,
+        5,
+        8,
+        13
+      ]
+    }
+  ],
+  "environment": "accounting",
+  "testPlan": {
+    "input": {
+      "kind": "integers",
+      "min": 0,
+      "max": 40,
+      "unique": false
+    },
+    "expectedOutput": "a=>a.flatMap(limit=>{const out=[];let x=1,y=2;while(x<=limit){out.push(x);[x,y]=[y,x+y];}return out;})",
+    "visibleLength": 4,
+    "hiddenLengths": [
+      8
+    ],
+    "benchmarkInputs": [
+      [
+        0,
+        1,
+        8,
+        15
+      ],
+      [
+        2,
+        4,
+        0,
+        13,
+        22,
+        1,
+        3,
+        9
+      ]
+    ]
+  }
+}

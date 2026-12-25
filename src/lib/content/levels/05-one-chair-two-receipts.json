@@ -1,0 +1,40 @@
+{
+  "id": "05-one-chair-two-receipts",
+  "order": 5,
+  "translations": {
+    "de": {
+      "title": "Ein Stuhl, zwei Belege",
+      "department": "Zahlenbüro",
+      "description": "Für mehrere neue Bürostühle wurden Gestelle und Rollen jeweils auf getrennten Belegen abgerechnet. Addiere die Belege paarweise, damit am Ende niemand halbe Stühle verbucht.",
+      "objective": "Jeweils zwei Eingabewerte addieren und die Summe ausgeben."
+    },
+    "en": {
+      "title": "One Chair, Two Receipts",
+      "department": "Numbers Office",
+      "description": "Frames and wheels for several new office chairs were billed separately. Add each pair of receipts so nobody ends up booking half a chair.",
+      "objective": "Add each pair of input values and output the sum."
+    }
+  },
+  "legacy": true,
+  "source": { "game": "Human Resource Machine", "level": 6, "url": "https://github.com/atesgoral/hrm-level-data/blob/main/index.json#L2207-L2244" },
+  "facts": [],
+  "availableOps": ["input", "output", "store", "load", "add", "jump"],
+  "unlocks": ["add"],
+  "memorySlots": [0, 1, 2, 3, 4, 5],
+  "testPlan": {
+    "input": { "kind": "integers", "min": 1, "max": 9, "unique": false },
+    "expectedOutput": "input => Array.from({ length: input.length / 2 }, (_, i) => input[2 * i] + input[2 * i + 1])",
+    "inputMultiple": 2,
+    "visibleLength": 4,
+    "hiddenLengths": [4],
+    "benchmarkInputs": [
+      [4,9,2,2],
+      [1,1,9,9]
+    ]
+  },
+  "challenge": { "size": 6, "speed": 20 },
+  "examples": [
+    { "inbox": [4, 9, 2, 2], "outbox": [13, 4] }
+  ],
+  "environment": "accounting"
+}

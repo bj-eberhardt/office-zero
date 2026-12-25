@@ -1,0 +1,137 @@
+{
+  "id": "44-factor-register",
+  "order": 44,
+  "translations": {
+    "de": {
+      "title": "Faktorenregister",
+      "department": "Buchhaltung",
+      "description": "Jetzt ist klar, welche Akten übergeben werden müssen. Toni prüft, wie sich die einzelnen Bestände ohne Rest in gleich große Bündel und Kartons aufteilen lassen. Die Faktorenliste kommt zum Packplan.",
+      "objective": "Jedes Paket enthält eine ganze Zahl ab 1. Zerlege sie in Primfaktoren. Gib für jede vorkommende Primzahl zuerst die Zahl aus, dann ihre Häufigkeit. Gehe die Primzahlen aufsteigend durch. Für 1 gib nichts aus."
+    },
+    "en": {
+      "title": "Factor Register",
+      "department": "Accounting",
+      "description": "The team knows which files need to be handed over. Toni checks how each batch can be divided evenly into bundles and cartons. He'll attach the factor list to the packing plan.",
+      "objective": "Each package contains a whole number of 1 or more. Break it into prime factors. Output each distinct prime factor followed by the number of times it occurs. Start with the smallest prime factor and work upwards. For 1, output nothing."
+    }
+  },
+  "legacy": false,
+  "source": {
+    "game": "Human Resource Machine",
+    "level": 40,
+    "url": "https://github.com/atesgoral/hrm-level-data/blob/main/index.json"
+  },
+  "facts": [
+    {
+      "title": {
+        "de": "Primfaktorzerlegung",
+        "en": "Prime factorization"
+      },
+      "text": {
+        "de": "Jede ganze Zahl größer als 1 hat eine eindeutige Zerlegung in Primzahlen. Pro Faktor notiert man seine Häufigkeit; einfaches Probieren von Teilern bis zur Quadratwurzel benötigt O(sqrt(n)) Teilertests.",
+        "en": "Every integer greater than 1 has a unique factorization into primes. Record each factor's multiplicity; trial division up to the square root takes O(sqrt(n)) divisor tests."
+      }
+    }
+  ],
+  "additionalHints": [
+    {
+      "de": "Prüfe mögliche Teiler der Reihe nach, beginnend bei 2. Ohne DIV kannst du die Teilung durch wiederholtes Abziehen nachbilden und die Abzüge zählen. Geht die Teilung ohne Rest auf, prüfe den Quotienten erneut mit demselben Teiler.",
+      "en": "Test possible divisors in order, starting at 2. Without DIV, you can simulate division by repeated subtraction and count the subtractions. If it divides evenly, test the quotient again with the same divisor."
+    }
+  ],
+  "availableOps": [
+    "input",
+    "output",
+    "store",
+    "load",
+    "add",
+    "sub",
+    "jump",
+    "jumpZero",
+    "jumpNegative",
+    "bumpUp"
+  ],
+  "unlocks": [],
+  "memorySlots": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "initialMemory": {
+    "5": 0,
+    "6": 1
+  },
+  "challenge": {
+    "size": 35,
+    "speed": 1338
+  },
+  "examples": [
+    {
+      "inbox": [
+        28,
+        1,
+        13,
+        36
+      ],
+      "outbox": [
+        2,
+        2,
+        7,
+        1,
+        13,
+        1,
+        2,
+        2,
+        3,
+        2
+      ]
+    }
+  ],
+  "environment": "accounting",
+  "testPlan": {
+    "input": {
+      "kind": "integers",
+      "min": 1,
+      "max": 30,
+      "unique": false
+    },
+    "expectedOutput": "a=>a.flatMap(n=>{const out=[];for(let p=2;p<=n;p++){let count=0;while(n%p===0){count++;n/=p;}if(count)out.push(p,count);}return out;})",
+    "visibleLength": 3,
+    "hiddenLengths": [
+      8
+    ],
+    "benchmarkInputs": [
+      [
+        1,
+        19,
+        8,
+        30
+      ],
+      [
+        2,
+        9,
+        15
+      ]
+    ],
+    "edgeInputs": [
+      [
+        2,
+        3,
+        47
+      ],
+      [
+        16,
+        27,
+        42
+      ],
+      [
+        1,
+        1
+      ]
+    ]
+  }
+}

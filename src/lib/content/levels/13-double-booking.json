@@ -1,0 +1,116 @@
+{
+  "id": "13-double-booking",
+  "order": 13,
+  "translations": {
+    "de": {
+      "title": "Doppelbuchung",
+      "department": "Buchhaltung",
+      "description": "Toni vergleicht die Kopie mit den doppelt eingereichten Belegen. Nur übereinstimmende Paare kommen in die Abrechnung.",
+      "objective": "Lies jeweils zwei Belege. Sind ihre Werte gleich, gib ihre Summe aus. Überspringe alle übrigen Paare."
+    },
+    "en": {
+      "title": "Double Booking",
+      "department": "Accounting",
+      "description": "Toni checks the copy against receipts filed twice. Only matching pairs go into the statement.",
+      "objective": "Read receipts in pairs. Output their sum when their values match. Skip all other pairs."
+    }
+  },
+  "legacy": false,
+  "source": {
+    "game": "Human Resource Machine",
+    "level": 13,
+    "url": "https://github.com/atesgoral/hrm-level-data/blob/main/index.json"
+  },
+  "additionalHints": [
+    {
+      "de": "Ziehe einen Wert vom anderen ab. Ist das Ergebnis 0, sind die beiden Werte gleich; nutze dann JUMP ZERO für den passenden Ablauf.",
+      "en": "Subtract one value from the other. If the result is 0, the values are equal; use JUMP ZERO to choose the matching path."
+    }
+  ],
+  "facts": [],
+  "availableOps": [
+    "input",
+    "output",
+    "store",
+    "load",
+    "add",
+    "sub",
+    "jump",
+    "jumpZero"
+  ],
+  "unlocks": [],
+  "memorySlots": [
+    0
+  ],
+  "challenge": {
+    "size": 10,
+    "speed": 71
+  },
+  "examples": [
+    {
+      "inbox": [
+        4,
+        4,
+        2,
+        5,
+        -3,
+        -3
+      ],
+      "outbox": [
+        8,
+        -6
+      ]
+    }
+  ],
+  "environment": "accounting",
+  "testPlan": {
+    "input": {
+      "kind": "generated",
+      "generate": "(length, draw) => {\n  const input = Array.from({ length }, () => draw(19) - 9);\n  const matchingPair = 2 * draw(length / 2);\n  input[matchingPair + 1] = input[matchingPair];\n  return input;\n}"
+    },
+    "expectedOutput": "a=>a.flatMap((x,i)=>i%2===0&&x===a[i+1]?[x+x]:[])",
+    "inputMultiple": 2,
+    "visibleLength": 6,
+    "hiddenLengths": [
+      12
+    ],
+    "benchmarkInputs": [
+      [
+        4,
+        4,
+        2,
+        5,
+        -3,
+        -3
+      ],
+      [
+        9,
+        9,
+        2,
+        3,
+        0,
+        0,
+        -2,
+        2,
+        -4,
+        -4,
+        8,
+        -9
+      ]
+    ],
+    "edgeInputs": [
+      [
+        0,
+        0
+      ],
+      [
+        1,
+        2
+      ],
+      [
+        -2,
+        -2
+      ]
+    ]
+  }
+}

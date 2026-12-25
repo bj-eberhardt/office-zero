@@ -1,0 +1,55 @@
+{
+  "id": "31-carton-audit",
+  "order": 31,
+  "translations": {
+    "de": {
+      "title": "Kartonbilanz",
+      "department": "Poststelle 0",
+      "description": "Bei der Gewichtskontrolle fallen mehrere überfüllte Kartons auf. Mara packt die Unterlagen in Archivkartons gleicher Größe um. Auf dem Packzettel hält sie fest, wie viel Platz für Nachzügler bleibt.",
+      "objective": "Lies immer zwei Pakete. Das erste nennt die Gesamtstückzahl, das zweite die Stücke, die in einen Karton passen. Gib zuerst die Anzahl voller Kartons aus, dann die Zahl der Stücke, die im angebrochenen Karton noch fehlen. Bleibt kein angebrochener Karton übrig, gib als zweiten Wert 0 aus."
+    },
+    "en": {
+      "title": "Carton Audit",
+      "department": "Mailroom 0",
+      "description": "The weight check flags several overfilled cartons. Mara repacks the records into uniform archive cartons. The packing slip shows how much room is left for late arrivals.",
+      "objective": "Read two packages at a time, first the total item count, then the capacity of one carton. Output the number of full cartons, then the number of items needed to fill the partial carton. If there is no partial carton, output 0 as the second value."
+    }
+  },
+  "legacy": false,
+  "source": { "game": "Human Resource Machine", "level": 26, "url": "https://github.com/atesgoral/hrm-level-data/blob/main/index.json#L2990-L3037" },
+  "facts": [
+    {
+      "title": {
+        "de": "Quotient und Rest",
+        "en": "Quotient and remainder"
+      },
+      "text": {
+        "de": "Bei einer Division durch die Kartongröße ist der Quotient die Zahl voller Kartons und der Rest die ungenutzten Stücke. Die fehlenden Stücke im angebrochenen Karton sind Kartongröße minus Rest.",
+        "en": "When dividing by carton capacity, the quotient is the number of full cartons and the remainder is the unused items. The items still needed for a partial carton are capacity minus remainder."
+      }
+    }
+  ],
+  "availableOps": ["input", "output", "store", "load", "sub", "jump", "jumpZero", "jumpNegative", "bumpUp"],
+  "unlocks": [],
+  "memorySlots": [0, 1, 2],
+  "testPlan": {
+    "input": { "kind": "integers", "min": 1, "max": 8, "unique": false },
+    "expectedOutput": "input => input.flatMap((stock, index) => { if (index % 2 !== 0) return []; const capacity = input[index + 1]; const remainder = stock % capacity; return [Math.floor(stock / capacity), remainder === 0 ? 0 : capacity - remainder]; })",
+    "inputMultiple": 2,
+    "visibleLength": 2,
+    "hiddenLengths": [4, 6, 8],
+    "benchmarkInputs": [
+      [2,5,6,3,5,4],
+      [3,3,7,3]
+    ],
+    "edgeInputs": [
+      [8,1]
+    ]
+  },
+  "challenge": { "size": 20, "speed": 119 },
+  "examples": [
+    { "inbox": [7, 3, 2, 5, 6, 3], "outbox": [2, 2, 0, 3, 2, 0] },
+    { "inbox": [8, 1], "outbox": [8, 0] }
+  ],
+  "environment": "mailroom"
+}

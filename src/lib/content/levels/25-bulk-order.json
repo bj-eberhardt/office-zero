@@ -1,0 +1,89 @@
+{
+  "id": "25-bulk-order",
+  "order": 25,
+  "translations": {
+    "de": {
+      "title": "Großauftrag",
+      "department": "Buchhaltung",
+      "description": "Der Zentralversand hat ein Angebot geschickt, um das ausgelagerte Archivgut zurückzuholen. Toni muss für die Freigabe offenlegen, welcher Teil des Preises allein für den Aufwand des Zentralversands anfällt.",
+      "objective": "Jedes Paket nennt eine Bestellmenge. Gib zuerst den Gesamtpreis aus (Menge × 40), dann den darin enthaltenen Zuschlag (Menge × 8)."
+    },
+    "en": {
+      "title": "Bulk Order",
+      "department": "Accounting",
+      "description": "Central Shipping has sent a quote to bring back the records stored off-site. Before it can be approved, Toni has to show how much of the price covers Central Shipping's own handling.",
+      "objective": "Each package gives an order quantity. Output the total price first (quantity × 40), then the surcharge included in that price (quantity × 8)."
+    }
+  },
+  "legacy": false,
+  "source": {
+    "game": "Human Resource Machine",
+    "level": 12,
+    "url": "https://github.com/atesgoral/hrm-level-data/blob/main/index.json"
+  },
+  "facts": [],
+  "availableOps": [
+    "input",
+    "output",
+    "store",
+    "load",
+    "add",
+    "jump"
+  ],
+  "unlocks": [],
+  "memorySlots": [
+    0,
+    1,
+    2
+  ],
+  "challenge": {
+    "size": 16,
+    "speed": 138
+  },
+  "examples": [
+    {
+      "inbox": [
+        2,
+        0,
+        9
+      ],
+      "outbox": [
+        80,
+        16,
+        0,
+        0,
+        360,
+        72
+      ]
+    }
+  ],
+  "environment": "accounting",
+  "testPlan": {
+    "input": {
+      "kind": "integers",
+      "min": 0,
+      "max": 9,
+      "unique": false
+    },
+    "expectedOutput": "a=>a.flatMap(x=>[40*x,8*x])",
+    "visibleLength": 3,
+    "hiddenLengths": [
+      6
+    ],
+    "benchmarkInputs": [
+      [
+        2,
+        0,
+        9
+      ],
+      [
+        1,
+        8,
+        2,
+        5,
+        0,
+        3
+      ]
+    ]
+  }
+}

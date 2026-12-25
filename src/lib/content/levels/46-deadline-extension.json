@@ -1,0 +1,116 @@
+{
+  "id": "46-deadline-extension",
+  "order": 46,
+  "translations": {
+    "de": {
+      "title": "Fristverlängerung",
+      "department": "Zahlenbüro",
+      "description": "Unter dem neuen Büroschild liegt schon der erste Antrag. Bevor die Zentrale die Abwicklung verlängert, will sie für jede gefährdete Akte wissen, wie viele Tage fehlen.",
+      "objective": "Lies pro Akte drei Pakete. Sie nennen die Aktennummer, die verbleibenden Tage und die benötigten Tage. Wenn die benötigten Tage größer sind, gib die Aktennummer aus und danach die fehlenden Tage. Für eine Akte, die rechtzeitig fertig wird, gib nichts aus."
+    },
+    "en": {
+      "title": "Deadline Extension",
+      "department": "Numbers Office",
+      "description": "The first application is already waiting under the new office sign. Before extending the wind-down, head office wants to know how many days each at-risk case is short.",
+      "objective": "Read three packages per case. They give the case number, days remaining and days needed. If more days are needed than remain, output the case number followed by the shortfall. For a case that will finish on time, output nothing."
+    }
+  },
+  "facts": [],
+  "availableOps": [
+    "input",
+    "output",
+    "store",
+    "load",
+    "sub",
+    "jump",
+    "jumpZero",
+    "jumpNegative"
+  ],
+  "unlocks": [],
+  "memorySlots": [
+    0,
+    1,
+    2
+  ],
+  "initialMemory": {},
+  "environment": "accounting",
+  "challenge": {
+    "size": 14,
+    "speed": 52
+  },
+  "examples": [
+    {
+      "inbox": [
+        12,
+        2,
+        5,
+        20,
+        3,
+        3,
+        41,
+        4,
+        0
+      ],
+      "outbox": [
+        12,
+        3
+      ]
+    }
+  ],
+  "testPlan": {
+    "input": {
+      "kind": "generated",
+      "generate": "(len,draw)=>Array.from({length:len},(_,i)=>i%3===0?1+draw(99):draw(15))"
+    },
+    "expectedOutput": "a=>a.flatMap((id,i)=>i%3===0&&a[i+2]>a[i+1]?[id,a[i+2]-a[i+1]]:[])",
+    "inputMultiple": 3,
+    "visibleLength": 9,
+    "hiddenLengths": [
+      3,
+      6,
+      12,
+      15
+    ],
+    "benchmarkInputs": [
+      [
+        12,
+        2,
+        5,
+        20,
+        3,
+        3,
+        41,
+        4,
+        0
+      ],
+      [
+        8,
+        0,
+        2,
+        13,
+        5,
+        1
+      ]
+    ],
+    "edgeInputs": [
+      [
+        9,
+        0,
+        1
+      ],
+      [
+        9,
+        0,
+        0
+      ],
+      [
+        1,
+        8,
+        2,
+        2,
+        9,
+        0
+      ]
+    ]
+  }
+}

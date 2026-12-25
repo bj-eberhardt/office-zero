@@ -1,0 +1,165 @@
+{
+  "id": "49-two-registers",
+  "order": 49,
+  "translations": {
+    "de": {
+      "title": "Zwei Register",
+      "department": "Registratur",
+      "description": "Die Poststelle und die Registratur haben ihre Fristen jeweils sortiert abgegeben. Ruth soll aus beiden Listen eine machen. Bei übereinstimmenden Terminen hatte die Zentrale zunächst vorgeschlagen, eine der Akten einzusparen.",
+      "objective": "Lies zwei aufsteigend sortierte Listen aus Tagesnummern größer als 0. Jede Liste enthält höchstens fünf Einträge und endet mit einem Paket mit 0. Gib alle Tagesnummern beider Listen aufsteigend aus. Behalte Wiederholungen und lass die beiden Nullen weg."
+    },
+    "en": {
+      "title": "Two Registers",
+      "department": "Records",
+      "description": "The mailroom and Records have each submitted a sorted list of deadlines. Ruth has to combine them. Head office's first suggestion for overlapping dates was to eliminate one of the files.",
+      "objective": "Read two sorted lists of positive day numbers. Each list has at most five entries and ends with a package containing 0. Output all day numbers from both lists from smallest to largest. Keep repeats and leave out the two zeros."
+    }
+  },
+  "additionalHints": [
+    {
+      "de": "Du kannst die erste Liste ab Feld 0 und die zweite ab Feld 6 ablegen. Vergleiche dann die jeweils nächsten noch nicht ausgegebenen Termine.",
+      "en": "You can store the first list from slot 0 and the second from slot 6. Then compare the next date you haven't output from each list."
+    }
+  ],
+  "facts": [
+    {
+      "title": {
+        "de": "Zwei sortierte Listen zusammenführen",
+        "en": "Merging two sorted lists"
+      },
+      "text": {
+        "de": "Beim Merge vergleicht man jeweils die ersten noch offenen Werte und übernimmt den kleineren. Jede Eingabe wird einmal betrachtet: Das dauert O(n + m), schneller als beide Listen neu zu sortieren.",
+        "en": "During a merge, compare the first remaining values and take the smaller one. Each input is examined once, so the work is O(n + m), faster than sorting both lists again."
+      }
+    }
+  ],
+  "availableOps": [
+    "input",
+    "output",
+    "store",
+    "load",
+    "sub",
+    "jump",
+    "jumpZero",
+    "jumpNegative",
+    "bumpUp"
+  ],
+  "unlocks": [],
+  "memorySlots": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+  ],
+  "initialMemory": {
+    "12": 0,
+    "13": 6,
+    "14": 6,
+    "15": 0
+  },
+  "allowIndirect": true,
+  "environment": "archive",
+  "challenge": {
+    "size": 39,
+    "speed": 162
+  },
+  "examples": [
+    {
+      "inbox": [
+        2,
+        5,
+        0,
+        2,
+        4,
+        0
+      ],
+      "outbox": [
+        2,
+        2,
+        4,
+        5
+      ]
+    }
+  ],
+  "testPlan": {
+    "input": {
+      "kind": "generated",
+      "generate": "(len,draw)=>{const count=len-2;const min=Math.max(0,count-5);const first=min+draw(Math.min(count,5)-min+1);const list=n=>Array.from({length:n},()=>1+draw(28)).sort((a,b)=>a-b);return [...list(first),0,...list(count-first),0];}"
+    },
+    "expectedOutput": "a=>a.filter(day=>day!==0).sort((a,b)=>a-b)",
+    "visibleLength": 7,
+    "hiddenLengths": [
+      2,
+      4,
+      8,
+      11,
+      12
+    ],
+    "benchmarkInputs": [
+      [
+        2,
+        5,
+        0,
+        2,
+        4,
+        0
+      ],
+      [
+        1,
+        1,
+        3,
+        0,
+        4,
+        6,
+        8,
+        0
+      ]
+    ],
+    "edgeInputs": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        1,
+        3,
+        0
+      ],
+      [
+        2,
+        2,
+        5,
+        0,
+        0
+      ],
+      [
+        1,
+        3,
+        5,
+        7,
+        9,
+        0,
+        2,
+        4,
+        6,
+        8,
+        10,
+        0
+      ]
+    ]
+  }
+}

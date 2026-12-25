@@ -1,0 +1,51 @@
+{
+  "id": "04-the-interim-archive",
+  "order": 4,
+  "translations": {
+    "de": {
+      "title": "Das Zwischenarchiv",
+      "department": "Aktenarchiv",
+      "description": "Zwei Belege zu demselben Antrag sind in der falschen Reihenfolge angekommen. Das Zwischenarchiv hält den ersten zurück.",
+      "objective": "Den ersten Wert speichern und nach dem zweiten Wert wieder ausgeben."
+    },
+    "en": {
+      "title": "The Interim Archive",
+      "department": "Records Archive",
+      "description": "Two receipts for the same request arrived out of order. The interim archive holds the first one back.",
+      "objective": "Store the first value and output it after the second."
+    }
+  },
+  "legacy": false,
+  "source": { "game": "Human Resource Machine", "level": 4, "url": "https://github.com/atesgoral/hrm-level-data/blob/main/index.json#L2158-L2195" },
+  "facts": [],
+  "availableOps": ["input", "output", "store", "load", "jump"],
+  "unlocks": ["store"],
+  "memorySlots": [0, 1, 2, 3, 4, 5],
+  "feedback": {
+    "hints": [
+      {
+        "id": "levels.archive.storeBeforeLoad",
+        "error": "empty-memory",
+        "text": {
+          "de": "Lege mit STORE zuerst einen Wert in genau dem Speicherfeld ab, aus dem LOAD ihn später holen soll.",
+          "en": "Use STORE to put a value in the same slot that LOAD will read from later."
+        }
+      }
+    ]
+  },
+  "testPlan": {
+    "input": { "kind": "integers", "min": -9, "max": 9, "unique": true },
+    "expectedOutput": "input => [...input].reverse()",
+    "visibleLength": 2,
+    "hiddenLengths": [2],
+    "benchmarkInputs": [
+      [4,-2],
+      [-9,9]
+    ]
+  },
+  "challenge": { "size": 6, "speed": 12 },
+  "examples": [
+    { "inbox": [4, -2], "outbox": [-2, 4] }
+  ],
+  "environment": "archive"
+}

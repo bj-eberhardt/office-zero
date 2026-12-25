@@ -1,0 +1,81 @@
+name: Pull Request CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: TypeScript and unit tests
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26.5.0'
+          cache: npm
+      - run: npm ci
+      - name: Check TypeScript and Svelte
+        run: npm run check
+      - name: Run unit tests
+        run: npm run test:ci
+      - name: Upload unit test reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: unit-test-reports
+          path: test-results/unit/
+          retention-days: 7
+
+  e2e:
+    name: ${{ matrix.name }}
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Debug E2E
+            build: build:debug
+            test: test:e2e
+            workers: 3
+            artifact: debug-playwright
+          - name: Production E2E
+            build: build
+            test: test:e2e:production
+            workers: 1
+            artifact: production-playwright
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26.5.0'
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium and system dependencies
+        run: npx playwright install --with-deps chromium
+      - name: Build app
+        run: npm run ${{ matrix.build }}
+      - name: Run browser tests
+        run: npm run ${{ matrix.test }} -- --workers=${{ matrix.workers }} --reporter=line,html --retries=3 --trace=on-first-retry
+      - name: Upload Playwright report and results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

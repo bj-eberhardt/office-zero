@@ -1,0 +1,16 @@
+{
+  "title": "Debug",
+  "progressTitle": "Fortschritt im Debug-Profil",
+  "apply": "Lösung einsetzen",
+  "applySpeed": "Schnellste bekannte Lösung einsetzen",
+  "auto": "Lösung beim Levelwechsel laden",
+  "unlock": "Alle Level freischalten",
+  "workerHintShown": "Figurwechsel: gezeigt",
+  "workerHintUnshown": "Figurwechsel: ungezeigt",
+  "resetProfile": "Debug-Profil zurücksetzen",
+  "exit": "Debug beenden",
+  "error": "Keine gültige Referenzlösung verfügbar.",
+  "legacy": "Originalaufgabe",
+  "inspired": "HRM-inspiriert",
+  "original": "Eigene Office-Zero-Aufgabe"
+}

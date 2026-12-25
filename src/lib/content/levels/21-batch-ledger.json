@@ -1,0 +1,43 @@
+{
+  "id": "21-batch-ledger",
+  "order": 21,
+  "translations": {
+    "de": {
+      "title": "Stapelabrechnung",
+      "department": "Zahlenbüro",
+      "description": "Für die Suche reichen Summen allein nicht aus. Toni braucht auch die Anzahl der Belege pro Stapel.",
+      "objective": "Gib bei jeder Null zuerst die Anzahl der Werte im aktuellen Stapel und dann ihre Summe aus. Beginne danach einen neuen Stapel. Für einen leeren Stapel gib zweimal null aus."
+    },
+    "en": {
+      "title": "Batch Ledger",
+      "department": "Numbers Office",
+      "description": "Totals alone won't locate the attachment. Toni also needs the number of slips in each batch.",
+      "objective": "At each zero, output the number of values in the batch, followed by their sum. Then begin a new batch. Output two zeros for an empty batch."
+    }
+  },
+  "legacy": false,
+  "source": { "game": "Human Resource Machine", "level": 21, "url": "https://github.com/atesgoral/hrm-level-data/blob/main/index.json#L2759-L2806" },
+  "facts": [],
+  "availableOps": ["input", "output", "store", "load", "add", "sub", "jump", "jumpZero", "bumpUp"],
+  "unlocks": [],
+  "memorySlots": [0, 1, 2],
+  "testPlan": {
+    "input": { "kind": "integers", "min": -9, "max": 9, "unique": false, "fixedValues": [0, 0], "trailingValues": [0] },
+    "expectedOutput": "input => { const output = []; let count = 0; let total = 0; for (const value of input) { if (value === 0) { output.push(count, total); count = 0; total = 0; } else { count++; total += value; } } return output; }",
+    "visibleLength": 7,
+    "hiddenLengths": [4, 5, 9, 12],
+    "benchmarkInputs": [
+      [0,4,-1,0,8,-8,0],
+      [3,-3,0,0,-2,-1,4,1,0]
+    ],
+    "edgeInputs": [
+      [2,0,0,0]
+    ]
+  },
+  "challenge": { "size": 24, "speed": 160 },
+  "examples": [
+    { "inbox": [0, 4, -1, 0, 8, -8, 0], "outbox": [0, 0, 2, 3, 2, 0] },
+    { "inbox": [2, 0, 0, 0], "outbox": [1, 2, 0, 0, 0, 0] }
+  ],
+  "environment": "accounting"
+}

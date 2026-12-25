@@ -1,0 +1,112 @@
+{
+  "id": "27-staircase-sum",
+  "order": 27,
+  "translations": {
+    "de": {
+      "title": "Treppensumme",
+      "department": "Buchhaltung",
+      "description": "Die gesuchten Regale stehen unter einer Kellertreppe. Oben passt ein Fach hin, in jeder Reihe darunter kommt eins dazu. Mara braucht für jedes Fach einen Suchzettel.",
+      "objective": "Jedes Paket nennt die Anzahl der Regalreihen. Addiere 1 für die erste Reihe, 2 für die zweite und so weiter bis zur angegebenen Anzahl. Gib zuerst die Gesamtzahl der Fächer aus, dann die Anzahl der Reihen. Bei 4 Reihen ergibt 1 + 2 + 3 + 4 insgesamt 10 Fächer. Gib also zuerst 10 aus, dann 4. Bei 0 gib zweimal 0 aus."
+    },
+    "en": {
+      "title": "Staircase Sum",
+      "department": "Accounting",
+      "description": "The shelves are under a basement staircase. The top row has one compartment, and each row below it has one more. Mara needs one search slip per compartment.",
+      "objective": "Each package gives the number of shelf rows. Add the compartment counts from 1 through that number. Output the total number of compartments, then the number of rows. With 4 rows, 1 + 2 + 3 + 4 gives 10 compartments. Output 10 first, then 4. For 0, output two zeros."
+    }
+  },
+  "legacy": false,
+  "source": {
+    "game": "Human Resource Machine",
+    "level": 25,
+    "url": "https://github.com/atesgoral/hrm-level-data/blob/main/index.json"
+  },
+  "facts": [
+    {
+      "title": {
+        "de": "Dreieckszahlen",
+        "en": "Triangular numbers"
+      },
+      "text": {
+        "de": "Die Summe 1 + 2 + … + n heißt n-te Dreieckszahl. Sie lässt sich auch direkt mit n × (n + 1) ÷ 2 berechnen.",
+        "en": "The sum 1 + 2 + … + n is called the nth triangular number. It can also be calculated directly as n × (n + 1) ÷ 2."
+      }
+    }
+  ],
+  "availableOps": [
+    "input",
+    "output",
+    "store",
+    "load",
+    "add",
+    "jump",
+    "jumpZero",
+    "bumpDown"
+  ],
+  "unlocks": [],
+  "memorySlots": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "initialMemory": {
+    "3": 0
+  },
+  "challenge": {
+    "size": 18,
+    "speed": 335
+  },
+  "examples": [
+    {
+      "inbox": [
+        4,
+        0,
+        1,
+        6
+      ],
+      "outbox": [
+        10,
+        4,
+        0,
+        0,
+        1,
+        1,
+        21,
+        6
+      ]
+    }
+  ],
+  "environment": "accounting",
+  "testPlan": {
+    "input": {
+      "kind": "integers",
+      "min": 0,
+      "max": 15,
+      "unique": false
+    },
+    "expectedOutput": "a=>a.flatMap(x=>[x*(x+1)/2,x])",
+    "visibleLength": 4,
+    "hiddenLengths": [
+      8
+    ],
+    "benchmarkInputs": [
+      [
+        4,
+        0,
+        1,
+        6
+      ],
+      [
+        2,
+        1,
+        5,
+        0,
+        3,
+        7,
+        0,
+        4
+      ]
+    ]
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "de": {
+    "title": "Office Zero – Programmier-Puzzle im Browser",
+    "description": "Spiele Office Zero im Browser. Schreibe kurze Programme, sortiere Pakete und entdecke die Geschichte der kleinen Prozessabteilung.",
+    "programSourceLabel": "Office Zero – Programmcode",
+    "officeLabelPrefix": "Büroszene. INPUT-Pakete:",
+    "windDownOffice": "Abwicklungsstelle Office Zero",
+    "archiveTitle": "Das Zwischenarchiv",
+    "archiveHint": "Lege mit STORE zuerst einen Wert in genau dem Speicherfeld ab, aus dem LOAD ihn später holen soll.",
+    "letterHintFragment": "Buchstaben",
+    "batchHint": "Dein Programm summiert nichtleere Stapel. Prüfe auch leere Stapel: Sie enden ebenfalls mit 0, dürfen aber keine Summe ausgeben.",
+    "sourceError": "Zeile 2 · Unbekannter Befehl.",
+    "sourceErrorWithToken": "Zeile 2 · Unbekannter Befehl ({line}).",
+    "emptyMemory": "Das gewählte Speicherfeld ist leer.",
+    "singleInput": "Dein Programm hat in diesem Test 0 von 1 Paket verarbeitet. In diesem Test wartet noch ein Paket.",
+    "oneRemaining": "Dein Programm hat in diesem Test 1 von 2 Paketen verarbeitet. In diesem Test wartet noch ein Paket.",
+    "manyRemaining": "Dein Programm hat in diesem Test 0 von 2 Paketen verarbeitet. In diesem Test warten noch 2 Pakete.",
+    "missingOutput": "Ausgabeplatz 1 — erwartet: 0, ausgegeben: kein Paket.",
+    "unknownSourceToken": "Zeile 2 · Unbekannter Befehl (UNKNOWN)."
+  },
+  "en": {
+    "title": "Office Zero – Programming Puzzle Game",
+    "description": "Play Office Zero in your browser. Write short programs, sort packages and uncover the story of the Small Process Department.",
+    "programSourceLabel": "Office Zero program code",
+    "officeLabelPrefix": "Office. INPUT packages:",
+    "windDownOffice": "Office Zero Wind-down Desk",
+    "archiveTitle": "The Interim Archive",
+    "archiveHint": "Use STORE to put a value in the same slot that LOAD will read from later.",
+    "batchHint": "Your program sums nonempty batches. Check empty batches too: they also end with 0, but must not produce a total.",
+    "sourceError": "Line 2 · Unknown command.",
+    "sourceErrorWithToken": "Line 2 · Unknown command ({line}).",
+    "emptyMemory": "The selected memory slot is empty.",
+    "singleInput": "Your program processed 0 of 1 package in this test. One package is still waiting in this test.",
+    "oneRemaining": "Your program processed 1 of 2 packages in this test. One package is still waiting in this test.",
+    "manyRemaining": "Your program processed 0 of 2 packages in this test. 2 packages are still waiting in this test.",
+    "missingOutput": "Output position 1 — expected 0, got no package.",
+    "unknownSourceToken": "Line 2 · Unknown command (UNKNOWN)."
+  }
+}

@@ -1,0 +1,120 @@
+{
+  "id": "32-warehouse-coordinates",
+  "order": 32,
+  "translations": {
+    "de": {
+      "title": "Lagerkoordinaten",
+      "department": "Registratur",
+      "description": "Mara hat die Packzettel, aber das Lager meldet nur Platznummern zurück. Die Nummern folgen dem Weg des Lagerwagens im Zickzack. Mit Zeile und Spalte kann die Hauspost die Kartons direkt finden.",
+      "objective": "Jedes Paket enthält eine Platznummer ab 0. Das Raster hat vier Spalten. Die Nummern beginnen oben links und steigen in Zeile 0 nach rechts, in Zeile 1 nach links und so weiter im Wechsel. Gib zuerst die Spalte aus, dann die Zeile. Beide zählen ab 0."
+    },
+    "en": {
+      "title": "Warehouse Coordinates",
+      "department": "Records Archive",
+      "description": "Mara has the packing slips, but the warehouse only reports slot numbers. The numbers snake along the trolley's route. With a row and a column, the mailroom can go straight to the cartons.",
+      "objective": "Each package contains a slot number starting at 0. The grid has four columns. Numbering starts at the top left and runs right across row 0, left across row 1, and so on. Output the column first, then the row. Both start at 0."
+    }
+  },
+  "legacy": false,
+  "source": {
+    "game": "Human Resource Machine",
+    "level": 39,
+    "url": "https://github.com/atesgoral/hrm-level-data/blob/main/index.json"
+  },
+  "additionalHints": [
+    {
+      "de": "Teile die Platznummer durch 4: Der Quotient ist die Zeile, der Rest der waagerechte Versatz. In ungeraden Zeilen musst du den Versatz spiegeln: Spalte = 3 - Rest.",
+      "en": "Divide the slot number by 4: the quotient is the row and the remainder is the horizontal offset. In odd-numbered rows, mirror the offset: column = 3 - remainder."
+    }
+  ],
+  "facts": [],
+  "availableOps": [
+    "input",
+    "output",
+    "store",
+    "load",
+    "sub",
+    "jump",
+    "jumpZero",
+    "jumpNegative",
+    "bumpUp"
+  ],
+  "unlocks": [],
+  "memorySlots": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "initialMemory": {
+    "3": 3,
+    "4": 0,
+    "5": 4,
+    "6": 1
+  },
+  "challenge": {
+    "size": 24,
+    "speed": 491
+  },
+  "examples": [
+    {
+      "inbox": [
+        0,
+        4,
+        7,
+        10,
+        15
+      ],
+      "outbox": [
+        0,
+        0,
+        3,
+        1,
+        0,
+        1,
+        2,
+        2,
+        0,
+        3
+      ]
+    }
+  ],
+  "environment": "archive",
+  "testPlan": {
+    "input": {
+      "kind": "integers",
+      "min": 0,
+      "max": 19,
+      "unique": false
+    },
+    "expectedOutput": "a=>a.flatMap(x=>{const row=Math.floor(x/4);return[row%2?3-x%4:x%4,row];})",
+    "visibleLength": 5,
+    "hiddenLengths": [
+      10
+    ],
+    "benchmarkInputs": [
+      [
+        0,
+        4,
+        7,
+        10,
+        15
+      ],
+      [
+        3,
+        8,
+        11,
+        12,
+        16,
+        19,
+        1,
+        6,
+        9,
+        14
+      ]
+    ]
+  }
+}

@@ -1,0 +1,123 @@
+{
+  "id": "15-the-office-oracle",
+  "order": 15,
+  "translations": {
+    "de": {
+      "title": "Das Büro-Orakel",
+      "department": "Prüfstelle",
+      "description": "Zwei Abteilungen beantworten dieselbe Ja-Nein-Frage: Zustimmung zählt positiv, Ablehnung negativ. Eine Null heißt: zurück zur erneuten Einreichung. Die Prüfstelle sortiert Einigkeit, Widerspruch und Rückläufer.",
+      "objective": "Vergleiche je zwei Zahlen: Gib 0 aus, wenn beide dasselbe Vorzeichen haben, 1 bei unterschiedlichen Vorzeichen und 2, sobald mindestens eine Zahl 0 ist."
+    },
+    "en": {
+      "title": "The Office Oracle",
+      "department": "Inspection Office",
+      "description": "Two departments answer the same yes-or-no question: approval counts as positive, rejection as negative. Zero means send it back for resubmission. The inspection office sorts agreement, disagreement and returns.",
+      "objective": "Compare each pair of numbers: output 0 if they have the same sign, 1 if their signs differ, and 2 if either number is zero."
+    }
+  },
+  "legacy": false,
+  "source": {
+    "game": "Human Resource Machine",
+    "level": 17,
+    "url": "https://github.com/atesgoral/hrm-level-data/blob/main/index.json"
+  },
+  "facts": [],
+  "availableOps": [
+    "input",
+    "output",
+    "load",
+    "jump",
+    "jumpZero",
+    "jumpNegative"
+  ],
+  "unlocks": [],
+  "memorySlots": [
+    0,
+    1,
+    2
+  ],
+  "initialMemory": {
+    "0": 0,
+    "1": 1,
+    "2": 2
+  },
+  "challenge": {
+    "size": 20,
+    "speed": 96
+  },
+  "examples": [
+    {
+      "inbox": [
+        3,
+        5,
+        -2,
+        4,
+        0,
+        -2,
+        -1,
+        -1
+      ],
+      "outbox": [
+        0,
+        1,
+        2,
+        0
+      ]
+    }
+  ],
+  "environment": "accounting",
+  "testPlan": {
+    "input": {
+      "kind": "integers",
+      "min": -9,
+      "max": 9,
+      "unique": false
+    },
+    "expectedOutput": "a=>a.flatMap((x,i)=>i%2?[]:[x===0||a[i+1]===0?2:(x<0)===(a[i+1]<0)?0:1])",
+    "inputMultiple": 2,
+    "visibleLength": 8,
+    "hiddenLengths": [
+      16
+    ],
+    "benchmarkInputs": [
+      [
+        3,
+        5,
+        -2,
+        4,
+        0,
+        -2,
+        -1,
+        -1,
+        5,
+        -3,
+        2,
+        0
+      ],
+      [
+        0,
+        0,
+        -2,
+        -4,
+        2,
+        -3,
+        3,
+        4
+      ]
+    ],
+    "edgeInputs": [
+      [
+        2,
+        0
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        -1,
+        3
+      ]
+    ]
+  }
+}

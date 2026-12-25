@@ -1,0 +1,116 @@
+{
+  "id": "12-balance-makeover",
+  "order": 12,
+  "translations": {
+    "de": {
+      "title": "Bilanzen aufschönen",
+      "department": "Buchhaltung",
+      "description": "Die Leitung möchte nur noch positive Beträge sehen. Die Buchhaltung verlangt für jede Korrektur einen Beleg.",
+      "objective": "Gib Null und positive Beträge unverändert aus. Gib vor jedem negativen Betrag eine Prüfmarke 0 aus und danach den positiven Betrag."
+    },
+    "en": {
+      "title": "Balance Makeover",
+      "department": "Accounting",
+      "description": "Management wants to see only positive amounts. Accounting needs a record of every correction.",
+      "objective": "Pass zero and positive amounts through. For each negative amount, output a zero audit marker followed by its absolute value."
+    }
+  },
+  "legacy": false,
+  "source": {
+    "game": "Human Resource Machine",
+    "level": 16,
+    "url": "https://github.com/atesgoral/hrm-level-data/blob/main/index.json"
+  },
+  "additionalHints": [
+    {
+      "de": "Speichere den negativen Wert. Lade dann die 0 aus Fach 1 und ziehe den gespeicherten Wert davon ab: 0 - (-x) ergibt den positiven Betrag x.",
+      "en": "Store the negative value. Then load 0 from slot 1 and subtract the stored value from it: 0 - (-x) gives the positive magnitude x."
+    }
+  ],
+  "facts": [],
+  "availableOps": [
+    "input",
+    "output",
+    "store",
+    "load",
+    "sub",
+    "jump",
+    "jumpNegative"
+  ],
+  "unlocks": [],
+  "memorySlots": [
+    0,
+    1
+  ],
+  "initialMemory": {
+    "1": 0
+  },
+  "challenge": {
+    "size": 11,
+    "speed": 75
+  },
+  "examples": [
+    {
+      "inbox": [
+        -4,
+        0,
+        5,
+        -2
+      ],
+      "outbox": [
+        0,
+        4,
+        0,
+        5,
+        0,
+        2
+      ]
+    }
+  ],
+  "environment": "accounting",
+  "testPlan": {
+    "input": {
+      "kind": "integers",
+      "min": -9,
+      "max": 9,
+      "unique": false
+    },
+    "expectedOutput": "a=>a.flatMap(x=>x<0?[0,-x]:[x])",
+    "visibleLength": 4,
+    "hiddenLengths": [
+      8
+    ],
+    "benchmarkInputs": [
+      [
+        -4,
+        0,
+        5,
+        -2
+      ],
+      [
+        0,
+        -9,
+        4,
+        -1,
+        0,
+        2,
+        -5,
+        9
+      ]
+    ],
+    "edgeInputs": [
+      [
+        0,
+        0
+      ],
+      [
+        -9,
+        -1
+      ],
+      [
+        2,
+        4
+      ]
+    ]
+  }
+}

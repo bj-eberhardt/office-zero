@@ -1,0 +1,55 @@
+{
+  "id": "29-the-middle-reading",
+  "order": 29,
+  "translations": {
+    "de": {
+      "title": "Der mittlere Messwert",
+      "department": "Prüfstelle",
+      "description": "Bei der Probefahrt zeigen drei Waagen für denselben Karton unterschiedliche Gewichte an. Die Prüfstelle trägt den mittleren Messwert in die Packliste ein, damit ein einzelner Ausreißer das Ergebnis nicht verfälscht.",
+      "objective": "Lies immer drei Pakete mit Messwerten ab 0. Gleiche Werte zählen einzeln. Gib nur den Wert aus, der nach dem Sortieren in der Mitte steht."
+    },
+    "en": {
+      "title": "The Middle Reading",
+      "department": "Inspection Office",
+      "description": "During the trial run, three scales show different weights for the same carton. The auditors put the middle reading on the packing list so a single outlier can't skew the result.",
+      "objective": "Read three packages at a time. Each contains a reading of 0 or greater. Count repeated values separately. Output only the middle value after sorting."
+    }
+  },
+  "legacy": false,
+  "source": { "game": "Human Resource Machine", "level": 28, "url": "https://github.com/atesgoral/hrm-level-data/blob/main/index.json#L3050-L3089" },
+  "facts": [
+    {
+      "title": {
+        "de": "Median als Rangwert",
+        "en": "The median as an order statistic"
+      },
+      "text": {
+        "de": "Der Median ist der mittlere Wert nach dem Sortieren, nicht zwingend der Durchschnitt. Bei drei Werten genügt es, den mittleren Rang zu bestimmen; gleiche Werte zählen jeweils mit.",
+        "en": "The median is the middle value after sorting, not necessarily the average. For three values, it is enough to find the middle rank; equal values each count."
+      }
+    }
+  ],
+  "availableOps": ["input", "output", "store", "load", "sub", "jump", "jumpNegative"],
+  "unlocks": [],
+  "memorySlots": [0, 1, 2],
+  "testPlan": {
+    "input": { "kind": "integers", "min": 0, "max": 9, "unique": false },
+    "expectedOutput": "input => Array.from({ length: input.length / 3 }, (_, group) => input.slice(3 * group, 3 * group + 3).sort((a, b) => a - b)[1])",
+    "inputMultiple": 3,
+    "visibleLength": 6,
+    "hiddenLengths": [3, 9, 12],
+    "benchmarkInputs": [
+      [8,2,4,0,0,9,5,7,1],
+      [1,9,9,7,4,1]
+    ],
+    "edgeInputs": [
+      [5,5,9,2,8,2,4,4,4]
+    ]
+  },
+  "challenge": { "size": 29, "speed": 90 },
+  "examples": [
+    { "inbox": [8, 2, 4, 0, 0, 9], "outbox": [4, 0] },
+    { "inbox": [5, 5, 9, 2, 8, 2, 4, 4, 4], "outbox": [5, 2, 4] }
+  ],
+  "environment": "filter"
+}

@@ -1,0 +1,13 @@
+{
+  "name": "Office Zero – Programmier-Puzzle im Browser",
+  "short_name": "Office Zero",
+  "description": "Ein stilisiertes Programmier-Puzzle über kleine Büroprozesse.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#131b1c",
+  "theme_color": "#d8a85f",
+  "lang": "de",
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

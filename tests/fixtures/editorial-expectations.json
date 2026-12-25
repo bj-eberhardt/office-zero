@@ -1,0 +1,40 @@
+{
+  "prologueSpoiler": "Auflösung",
+  "firstReveal": "Antrag auf Auflösung",
+  "advanceHandoff": "Vorschuss und bereits bezahlte Rechnung",
+  "balanceScene": [
+    ["ruth", "Der älteste Eintrag taucht dreimal auf. Die Abgänge dazu sind jetzt auch da.", "The oldest entry appears three times. Its missing debits have turned up too."],
+    ["toni", "Ich buche sie nacheinander. Sobald der laufende Saldo unter null fällt, melde ich den Stand.", "I’ll enter them one by one. Whenever the running balance drops below zero, I’ll report it."],
+    ["mara", "Sehr gut. Ein Konto, das selbst Alarm schlägt. Vielleicht kann es auch gleich den Bericht schreiben.", "Perfect. An account that raises the alarm itself. Maybe it can write the report too."]
+  ],
+  "batchHandoff": [
+    ["ruth", "Die Anzeige zählt jetzt zuverlässig rückwärts."],
+    ["toni", "Und die Belege?"],
+    ["ruth", "Liegen in Stapeln. Jeder endet mit einer Null. Die Buchhaltung möchte die Summe pro Stapel – auch wenn sie null ist."]
+  ],
+  "batchTerminator": "Eine 0 beendet jeden Stapel",
+  "factTitles": [
+    { "levelId": "01-the-intake-switch", "language": "de", "title": "EVA-Prinzip" },
+    { "levelId": "03-stamp-order", "language": "de", "title": "Daten und Speicheradressen" },
+    { "levelId": "27-staircase-sum", "language": "de", "title": "Dreieckszahlen" },
+    { "levelId": "33-label-digits", "language": "de", "title": "Stellenwertsystem" },
+    { "levelId": "33-label-digits", "language": "en", "title": "Place value" },
+    { "levelId": "44-factor-register", "language": "de", "title": "Primfaktorzerlegung" },
+    { "levelId": "55-which-side-is-the-front", "language": "en", "title": "Palindromes" }
+  ],
+  "approvedHints": {
+    "12-balance-makeover": "negativen Wert",
+    "13-double-booking": "gleich",
+    "16-discrepancy-log": "kleineren",
+    "17-letter-distance": "Positionen im Alphabet",
+    "18-correcting-the-scan-order": "aktuelle Position",
+    "26-packing-order": "wiederholt",
+    "32-warehouse-coordinates": "ungeraden Zeilen",
+    "33-label-digits": "Stellenwerten 100, 10 und 1",
+    "42-alphabetical-priority": "Buchstaben an derselben Position",
+    "44-factor-register": "Teiler der Reihe nach",
+    "50-appointment-book": "zuletzt vergebenen Tag"
+  },
+  "balanceCredits": "Gutschriften",
+  "balanceStart": "Starte mit einem Saldo von 0"
+}

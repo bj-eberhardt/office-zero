@@ -1,0 +1,88 @@
+{
+  "id": "07-four-and-eight",
+  "order": 7,
+  "translations": {
+    "de": {
+      "title": "Achtfach abrechnen",
+      "department": "Buchhaltung",
+      "description": "Der Versand liefert unseren Luxuskaffee in Vierer- und Achterpaketen. Für seine Preisliste braucht er die Preise zu jeder Eingabemenge.",
+      "objective": "Gib je Eingabemenge zuerst den Preis für ein Viererpaket und danach den für ein Achterpaket aus."
+    },
+    "en": {
+      "title": "Four and Eight",
+      "department": "Accounting",
+      "description": "Shipping delivers our luxury coffee in packs of four and eight. They need the price for each input quantity for their price list.",
+      "objective": "For each input quantity, output the price of a pack of four, followed by the price of a pack of eight."
+    }
+  },
+  "legacy": false,
+  "source": {
+    "game": "Human Resource Machine",
+    "level": 10,
+    "url": "https://github.com/atesgoral/hrm-level-data/blob/main/index.json"
+  },
+  "facts": [],
+  "availableOps": [
+    "input",
+    "output",
+    "store",
+    "load",
+    "add",
+    "jump"
+  ],
+  "unlocks": [],
+  "memorySlots": [
+    0,
+    1
+  ],
+  "challenge": {
+    "size": 11,
+    "speed": 92
+  },
+  "examples": [
+    {
+      "inbox": [
+        2,
+        3,
+        1
+      ],
+      "outbox": [
+        8,
+        16,
+        12,
+        24,
+        4,
+        8
+      ]
+    }
+  ],
+  "environment": "accounting",
+  "testPlan": {
+    "input": {
+      "kind": "integers",
+      "min": 1,
+      "max": 9,
+      "unique": false
+    },
+    "expectedOutput": "a=>a.flatMap(x=>[4*x,8*x])",
+    "visibleLength": 3,
+    "hiddenLengths": [
+      6
+    ],
+    "benchmarkInputs": [
+      [
+        2,
+        3,
+        1
+      ],
+      [
+        9,
+        1,
+        6,
+        2,
+        6,
+        4
+      ]
+    ]
+  }
+}

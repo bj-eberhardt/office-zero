@@ -1,0 +1,397 @@
+import type { Page } from '@playwright/test';
+import translationExpectations from '../fixtures/translation-expectations.json' with { type: 'json' };
+import { expect, test } from './fixtures';
+import { applyReference, seedProgress } from './helpers';
+import { seedProfile } from './profileStorage';
+
+async function installReadingClock(page: Page) {
+  // The virtual clock advances reading time independently of Web Audio.
+  await page.addInitScript(() => Object.defineProperty(window, 'AudioContext', { value: undefined }));
+  await page.clock.install();
+}
+
+test.describe('campaign story', () => {
+  test.use({ dismissStory: false, dismissCommandIntro: false });
+
+  test('shows the equipment for each office and the local calendar date in dialogue', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.clock.install({ time: new Date(2026, 11, 18, 12) });
+    await seedProfile(page, { completed: ['03-stamp-order', '11-adjustment-entries', '12-balance-makeover'], selectedLevelId: '12-balance-makeover' });
+    await page.goto('/');
+    await page.getByTestId('open-story-archive').click();
+    await page.getByTestId('story-replay-12-balance-makeover').click();
+
+    const story = page.getByTestId('story-dialog');
+    await expect(story.getByTestId('story-office-calendar')).toHaveAttribute('datetime', '2026-12-18');
+    await expect(story.getByTestId('story-office-calendar')).toBeInViewport({ ratio: 1 });
+    const calendar = (await story.getByTestId('story-office-calendar').boundingBox())!;
+    const audio = (await story.getByTestId('story-voice-toggle').boundingBox())!;
+    expect(calendar.y).toBeGreaterThanOrEqual(audio.y + audio.height);
+    for (const id of ['story-office-background', 'story-pneumatic-post', 'story-document-trays', 'story-office-counter']) {
+      await expect.poll(() => story.getByTestId(id).evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+    }
+    await expect(story.getByTestId('story-incoming-belt')).toHaveCount(0);
+    await story.getByTestId('story-back').click();
+    await page.getByTestId('story-replay-03-stamp-order').click();
+    for (const id of ['story-incoming-belt', 'story-outgoing-belt']) {
+      await expect.poll(() => story.getByTestId(id).evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+    }
+  });
+
+  test('makes a single-step win available after closing the result and seeking the timeline', { tag: '@sequential' }, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await installReadingClock(page);
+    await page.goto('/');
+    await page.getByTestId('close-command-intro').click();
+    await page.getByTestId('command-output').click();
+    await page.getByTestId('run-program').click();
+    const story = page.getByTestId('story-dialog');
+    await expect(page.getByTestId('failure-dialog')).toBeVisible();
+    await expect(story).toBeHidden();
+    await page.getByTestId('close-failure-dialog').click();
+    await applyReference(page, '01-the-intake-switch');
+    for (let index = 0; index < 6; index++) await page.getByTestId('step-program').click();
+    await page.getByTestId('close-success-dialog').click();
+    const timeline = page.getByTestId('playback-timeline');
+    await timeline.press('Home');
+    await timeline.press('End');
+    await expect(story).toBeHidden();
+    await expect(page.getByTestId('success-dialog')).toBeHidden();
+    await page.getByTestId('level-02-the-recurring-file').click();
+    await expect(story).toHaveAttribute('data-after-level', '01-the-intake-switch');
+    await expect(story.getByTestId('story-line')).toHaveAttribute('data-line-id', '01-the-intake-switch.open');
+    await page.clock.fastForward(12_000);
+    await expect(story.getByTestId('story-line')).toHaveAttribute('data-line-id', '01-the-intake-switch.reveal');
+    await expect(story.getByTestId('story-continue')).toBeDisabled();
+    await page.clock.fastForward(12_000);
+    await story.getByTestId('story-continue').click();
+    await expect(page.getByTestId('command-intro')).toBeVisible();
+  });
+
+  test('keeps an unread chapter scene available after reloading and unlocks its replay', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await seedProgress(page, '07-four-and-eight');
+    await page.goto('/');
+    await page.getByTestId('close-command-intro').click();
+    await page.getByTestId('level-08-the-zero-point').click();
+    await page.getByTestId('close-command-intro').click();
+    await page.getByTestId('control-report-toggle').click();
+    await page.getByTestId('officezero-program-source').fill('a:\nINPUT\nJUMP ZERO a\nOUTPUT\nJUMP a');
+    await page.getByTestId('officezero-program-apply').click();
+    await page.getByTestId('run-program').click();
+    await page.getByTestId('success-dialog').getByTestId('next-level').click();
+    const story = page.getByTestId('story-dialog');
+    await expect(story).toHaveAttribute('data-after-level', '08-the-zero-point');
+    await expect(story.getByTestId('story-line')).toHaveCount(1);
+    await page.reload();
+    await expect(story).toBeHidden();
+    await page.getByTestId('level-09-double-advance').click();
+    await expect(story).toHaveAttribute('data-after-level', '08-the-zero-point');
+    await story.getByTestId('story-skip').click();
+    await expect(page.getByTestId('command-intro')).toBeVisible();
+    await page.getByTestId('close-command-intro').click();
+    await expect(page.getByTestId('chapter-motif')).toHaveAttribute('data-chapter', 'costs');
+
+    await page.getByTestId('open-story-archive').click();
+    const archive = page.getByTestId('story-archive');
+    await archive.getByTestId('story-replay-08-the-zero-point').click();
+    await expect(story).toHaveAttribute('data-after-level', '08-the-zero-point');
+    await story.getByTestId('story-back').click();
+    await expect(archive).toBeVisible();
+  });
+
+  test('labels the carton at the end of chapter three and hands it to Records', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await installReadingClock(page);
+    await seedProfile(page, { completed: ['32-warehouse-coordinates'], selectedLevelId: '33-label-digits' });
+    await page.goto('/');
+    const motif = page.getByTestId('chapter-motif');
+    await expect(motif).toHaveAttribute('data-chapter', 'attachments');
+    await expect(motif).toHaveAttribute('data-milestone', 'false');
+    const prop = motif.getByTestId('chapter-prop-image');
+    await expect.poll(() => prop.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+    const stage = await page.getByTestId('office-stage').boundingBox();
+    const goal = await page.getByTestId('stage-goal').boundingBox();
+    const shelf = await motif.boundingBox();
+    expect(shelf!.y).toBeGreaterThanOrEqual(stage!.y + stage!.height - 1);
+    expect(goal!.y + goal!.height).toBeLessThan(shelf!.y);
+    await page.getByTestId('open-chapter-file-note').click();
+    await expect(page.getByTestId('chapter-file-note')).toHaveAttribute('open', '');
+
+    await applyReference(page, '33-label-digits');
+    await page.getByTestId('run-program').click();
+    await page.getByTestId('success-dialog').getByTestId('next-level').click();
+    const story = page.getByTestId('story-dialog');
+    await expect(story).toHaveAttribute('data-after-level', '33-label-digits');
+    await expect(story.getByTestId('story-line')).toHaveAttribute('data-speaker', 'mara');
+    await page.clock.fastForward(12_000);
+    await expect(story.getByTestId('story-line')).toHaveAttribute('data-speaker', 'ruth');
+    await expect(story.getByTestId('story-handoff')).toBeVisible();
+    await expect(motif).toHaveAttribute('data-milestone', 'true');
+    await story.getByTestId('story-continue').click();
+    await expect(page.getByTestId('current-mission')).toHaveAttribute('data-level-id', '34-channel-codes');
+    await expect(motif).toHaveAttribute('data-chapter', 'records');
+  });
+
+  test('continues from the previous ending into the wind-down chapter', async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await installReadingClock(page);
+    await seedProfile(page, { completed: ['44-factor-register'], selectedLevelId: '45-sorting-central' });
+    await page.goto('/');
+    await applyReference(page, '45-sorting-central');
+    await page.getByTestId('run-program').click();
+    await page.getByTestId('next-level').click();
+    const story = page.getByTestId('story-dialog');
+    await expect(story).toHaveAttribute('data-after-level', '45-sorting-central');
+    await expect(story.getByTestId('story-character-toni').getByTestId('character-prop')).toHaveAttribute('data-prop', 'ledger');
+    await expect(story.getByTestId('story-character-ruth').getByTestId('character-prop')).toHaveAttribute('data-prop', 'file-folder');
+    for (const [index, speaker] of ['mara', 'toni', 'ruth'].entries()) {
+      if (index) await page.clock.fastForward(12_000);
+      await expect(story.getByTestId('story-line')).toHaveAttribute('data-speaker', speaker);
+    }
+    await story.getByTestId('story-continue').click();
+    await expect(story).toBeHidden();
+    await page.reload();
+    const mission = page.getByTestId('current-mission');
+    const motif = page.getByTestId('chapter-motif');
+    await expect(mission).toHaveAttribute('data-level-id', '46-deadline-extension');
+    await expect(motif).toHaveAttribute('data-chapter', 'wind-down');
+    await expect.poll(() => motif.getByTestId('chapter-prop-image').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+
+    for (const [id, next, op] of [
+      ['46-deadline-extension', '47-return-date', 'mod'],
+      ['47-return-date', '48-weekly-workload', 'jumpEmpty'],
+      ['48-weekly-workload', '49-two-registers', null],
+    ] as const) {
+      await applyReference(page, id);
+      await page.getByTestId('run-program').click();
+      await page.getByTestId('next-level').click();
+      await story.getByTestId('story-skip').click();
+      await expect(mission).toHaveAttribute('data-level-id', next);
+      if (op) {
+        const intro = page.getByTestId('command-intro');
+        await expect(intro.getByTestId('command-guide-entry')).toHaveAttribute('data-op', op);
+        await intro.getByTestId('close-command-intro').click();
+      }
+    }
+
+    await applyReference(page, '49-two-registers');
+    await page.getByTestId('run-program').click();
+    await page.getByTestId('next-level').click();
+    await expect(story.getByTestId('story-line')).toHaveAttribute('data-speaker', 'ruth');
+    await page.clock.fastForward(12_000);
+    await expect(story.getByTestId('story-handoff')).toHaveAttribute('src', /wind-down-plan\.png$/);
+    await story.getByTestId('story-continue').click();
+    await expect(mission).toHaveAttribute('data-level-id', '50-appointment-book');
+
+    await applyReference(page, '50-appointment-book');
+    await page.getByTestId('run-program').click();
+    await page.getByTestId('next-level').click();
+    await expect(story.getByTestId('story-line')).toHaveAttribute('data-line-id', '50-appointment-book.1');
+    await page.clock.fastForward(12_000);
+    await expect(story.getByTestId('story-line')).toHaveAttribute('data-line-id', '50-appointment-book.2');
+    await page.clock.fastForward(12_000);
+    await expect(story.getByTestId('story-line')).toHaveAttribute('data-line-id', '50-appointment-book.3');
+    await story.getByTestId('story-continue').click();
+    await expect(mission).toHaveAttribute('data-level-id', '51-the-fine-print');
+  });
+
+  test('opens the new chapter from an already completed decision', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await seedProfile(page, {
+      completed: ['44-factor-register', '45-sorting-central'],
+      selectedLevelId: '45-sorting-central',
+      seenScenes: ['45-sorting-central'],
+    });
+    await page.goto('/');
+    await page.getByTestId('level-46-deadline-extension').click();
+    await expect(page.getByTestId('current-mission')).toHaveAttribute('data-level-id', '46-deadline-extension');
+  });
+
+  test('reads the contract scene and opens content review on touch', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await installReadingClock(page);
+    await seedProfile(page, { completed: ['50-appointment-book'], selectedLevelId: '51-the-fine-print' });
+    await page.goto('/');
+    await applyReference(page, '51-the-fine-print');
+    await page.getByTestId('run-program').click();
+    await page.getByTestId('next-level').click();
+    const story = page.getByTestId('story-dialog');
+    await expect(story).toHaveAttribute('data-after-level', '51-the-fine-print');
+    for (const [index, speaker] of ['mara', 'toni', 'ruth'].entries()) {
+      if (index) await page.clock.fastForward(12_000);
+      await expect(story.getByTestId('story-line')).toHaveAttribute('data-speaker', speaker);
+    }
+    await expect(page.getByTestId('chapter-motif')).toHaveAttribute('data-milestone', 'true');
+    await expect.poll(() => page.getByTestId('chapter-milestone-prop').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+    await story.getByTestId('story-continue').click();
+    await expect(story).toBeHidden();
+    await page.reload();
+    await expect(page.getByTestId('current-mission')).toHaveAttribute('data-level-id', '52-full-version-on-request');
+    await expect(page.getByTestId('chapter-motif')).toHaveAttribute('data-chapter', 'content-review');
+  });
+
+  test('completes content review from a saved contract and leaves the carton ready for handover', async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await installReadingClock(page);
+    await seedProfile(page, {
+      completed: ['50-appointment-book', '51-the-fine-print'],
+      selectedLevelId: '51-the-fine-print',
+      seenScenes: ['51-the-fine-print'],
+    });
+    await page.goto('/');
+    await page.getByTestId('level-52-full-version-on-request').click();
+    const mission = page.getByTestId('current-mission');
+    const story = page.getByTestId('story-dialog');
+    await expect(mission).toHaveAttribute('data-level-id', '52-full-version-on-request');
+    const motifImage = page.getByTestId('chapter-motif').getByTestId('chapter-prop-image');
+    await expect(motifImage).toHaveAttribute('src', /records\.png$/);
+    await expect.poll(() => motifImage.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+
+    for (const [id, next] of [
+      ['52-full-version-on-request', '53-room-in-the-register'],
+      ['53-room-in-the-register', '54-number-verified'],
+      ['54-number-verified', '55-which-side-is-the-front'],
+    ] as const) {
+      await applyReference(page, id);
+      await page.getByTestId('run-program').click();
+      await page.getByTestId('next-level').click();
+      await expect(story).toHaveAttribute('data-after-level', id);
+      await story.getByTestId('story-skip').click();
+      await expect(mission).toHaveAttribute('data-level-id', next);
+    }
+
+    await applyReference(page, '55-which-side-is-the-front');
+    await page.getByTestId('run-program').click();
+    await page.getByTestId('next-level').click();
+    await expect(story).toHaveAttribute('data-after-level', '55-which-side-is-the-front');
+    for (const [index, speaker] of ['ruth', 'toni', 'mara'].entries()) {
+      if (index) await page.clock.fastForward(12_000);
+      await expect(story.getByTestId('story-line')).toHaveAttribute('data-speaker', speaker);
+    }
+    await story.getByTestId('story-continue').click();
+    await expect(story).toBeHidden();
+    await page.reload();
+    await expect(page.getByTestId('chapter-motif')).toHaveAttribute('data-milestone', 'false');
+    await expect(mission).toHaveAttribute('data-level-id', '56-closed-by-head-office');
+  });
+
+  test('reads the clearance and can replay the outro with reduced motion on touch', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await installReadingClock(page);
+    await seedProfile(page, { completed: ['55-which-side-is-the-front'], selectedLevelId: '56-closed-by-head-office' });
+    await page.goto('/');
+    await applyReference(page, '56-closed-by-head-office');
+    await page.getByTestId('run-program').click();
+    await page.getByTestId('open-final-story-scene').click();
+    const story = page.getByTestId('story-dialog');
+    for (const [index, speaker] of ['mara', 'toni', 'ruth'].entries()) {
+      if (index) await page.clock.fastForward(12_000);
+      await expect(story.getByTestId('story-line')).toHaveAttribute('data-speaker', speaker);
+    }
+
+    await page.clock.fastForward(12_000);
+    const outro = story.getByTestId('campaign-outro');
+    await expect(outro).toHaveAttribute('data-finished', 'true');
+    await expect(outro.getByTestId('outro-end-card')).toBeVisible();
+    await expect(outro.getByTestId(/^outro-character-/)).toHaveCount(3);
+    await expect(outro.getByTestId('outro-pause')).toHaveCount(0);
+    await story.getByTestId('outro-close').click();
+    await expect(story).toBeHidden();
+    await expect(page.getByTestId('run-program')).toBeFocused();
+    await page.reload();
+    await expect(page.getByTestId('chapter-motif')).toHaveAttribute('data-milestone', 'true');
+    await page.getByTestId('open-story-archive').click();
+    await page.getByTestId('story-replay-56-closed-by-head-office').click();
+    await story.getByTestId('story-continue').click();
+    await expect(outro).toBeVisible();
+    await story.getByTestId('outro-close').click();
+    await expect(page.getByTestId('story-archive')).toBeVisible();
+  });
+
+  for (const language of ['de', 'en'] as const) {
+    test(`shows the localized door sign and pauses its removal in the ${language} outro`, { tag: '@sequential' }, async ({ page }) => {
+      await page.setViewportSize({ width: 360, height: 640 });
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await seedProfile(page, {
+        completed: ['55-which-side-is-the-front', '56-closed-by-head-office'],
+        selectedLevelId: '56-closed-by-head-office',
+        preferences: { language },
+      });
+      await page.goto('/');
+      await page.getByTestId('open-story-archive').click();
+      await page.getByTestId('story-replay-56-closed-by-head-office').click();
+      const story = page.getByTestId('story-dialog');
+      await story.getByTestId('story-continue').click();
+      const outro = story.getByTestId('campaign-outro');
+      const hall = outro.getByTestId('outro-hall');
+      const street = outro.getByTestId('outro-street');
+      const pause = outro.getByTestId('outro-pause');
+      const sign = hall.getByTestId('story-hall-sign');
+
+      const scene = (await outro.boundingBox())!;
+      const control = (await pause.boundingBox())!;
+      expect(control.y).toBeCloseTo(scene.y + 1, 0);
+      expect(control.x + control.width).toBeCloseTo(scene.x + scene.width - 1, 0);
+
+      await expect(pause.getByTestId('story-pause-icon')).toBeVisible();
+      await pause.click();
+      await expect(pause).toHaveCSS('outline-style', 'solid');
+      await expect(pause).toHaveCSS('outline-offset', /^-/);
+      await expect(pause.getByTestId('story-play-icon')).toBeVisible();
+      await expect(sign).toHaveText(translationExpectations[language].windDownOffice);
+      await expect(hall).toHaveCSS('animation-play-state', 'paused');
+      await expect(sign).toHaveCSS('animation-play-state', 'paused');
+      await expect(street).toHaveCSS('animation-play-state', 'paused');
+      await expect(outro).toHaveAttribute('data-finished', 'false');
+
+      await pause.click();
+      await expect(pause.getByTestId('story-pause-icon')).toBeVisible();
+      await expect(street).toHaveCSS('animation-play-state', 'running');
+      await expect(sign).toHaveCSS('opacity', '0');
+    });
+  }
+
+  test('previews the chapter files on touch without writing progress in debug mode', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/?debug=1');
+    await page.getByTestId('close-command-intro').click();
+    await page.getByTestId('level-43-courier-chain').click();
+    const motif = page.getByTestId('chapter-motif');
+    await expect(motif).toHaveAttribute('data-chapter', 'records');
+    await expect.poll(() => motif.getByTestId('chapter-prop-image').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+    await page.getByTestId('open-chapter-file-note').click();
+    await expect(page.getByTestId('chapter-file-note')).toHaveAttribute('open', '');
+    await page.getByTestId('open-story-archive').click();
+    await page.getByTestId('story-replay-45-sorting-central').click();
+    const story = page.getByTestId('story-dialog');
+    await expect(story).toHaveAttribute('data-after-level', '45-sorting-central');
+    await expect(story.getByTestId('story-stage')).toHaveAttribute('data-chapter', 'decision');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('story-archive')).toBeVisible();
+    expect(await page.evaluate(() => indexedDB.databases())).toEqual([]);
+  });
+});
+
+test('keeps the story archive in the level rail and scrolls the active level into view on load', async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 600 });
+  await seedProfile(page, { completed: ['11-adjustment-entries'], selectedLevelId: '12-balance-makeover' });
+  await page.goto('/');
+
+  await expect(page.locator('.topbar').getByTestId('open-story-archive')).toHaveCount(0);
+  await expect(page.getByTestId('open-story-archive')).toBeVisible();
+  const currentLevel = page.getByTestId('level-12-balance-makeover');
+  await expect(currentLevel).toHaveAttribute('aria-current', 'step');
+  await expect.poll(() => currentLevel.evaluate((item) => {
+    const rail = item.closest('[data-testid="level-rail"]')!;
+    const railBounds = rail.getBoundingClientRect();
+    const itemBounds = item.getBoundingClientRect();
+    return itemBounds.top >= railBounds.top && itemBounds.bottom <= railBounds.bottom;
+  })).toBe(true);
+});

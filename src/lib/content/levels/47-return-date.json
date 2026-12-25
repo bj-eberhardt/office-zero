@@ -1,0 +1,123 @@
+{
+  "id": "47-return-date",
+  "order": 47,
+  "translations": {
+    "de": {
+      "title": "Wiedervorlage",
+      "department": "Poststelle 0",
+      "description": "Die Fristen stehen fest. Mara hat sieben Ablagefächer für die Wiedervorlage eingerichtet. Jeden Montag fängt sie wieder vorne an, was die Hauspost zum ersten Mal ausdrücklich genehmigt hat.",
+      "objective": "Jedes Paket nennt eine Tagesnummer ab 0. Tag 0 ist Montag. Die Fächer zählen von 0 bis 6. Gib pro Paket den Rest bei der Division der Tagesnummer durch 7 aus. Für Tag 10 gib 3 aus."
+    },
+    "en": {
+      "title": "Return Date",
+      "department": "Mailroom 0",
+      "description": "The deadlines are set. Mara has seven trays for cases that need another look. Every Monday she starts from the beginning, which the mailroom has explicitly authorised for the first time.",
+      "objective": "Each package gives a day number starting at 0. Day 0 is Monday. The trays are numbered 0 to 6. For each package, output the remainder when its day number is divided by 7. For day 10, output 3."
+    }
+  },
+  "introHint": {
+    "de": "In Feld 0 liegt die Zahl 7. Wenn du gerade 10 in der Hand hast, macht MOD 0 daraus den Rest 3.",
+    "en": "Slot 0 holds the number 7. If you're holding 10, MOD 0 leaves you holding the remainder 3."
+  },
+  "facts": [
+    {
+      "title": {
+        "de": "Modulo für wiederkehrende Zyklen",
+        "en": "Modulo for repeating cycles"
+      },
+      "text": {
+        "de": "Modulo liefert den Rest einer Division. Tagesnummer modulo 7 ordnet beliebig viele Tage den sieben Wochentagen zu; nach Sonntag beginnt der Zyklus wieder bei Montag.",
+        "en": "Modulo gives the remainder of a division. A day number modulo 7 maps any number of days to seven weekdays, cycling back to Monday after Sunday."
+      }
+    }
+  ],
+  "availableOps": [
+    "input",
+    "output",
+    "jump",
+    "mod"
+  ],
+  "unlocks": [
+    "mod"
+  ],
+  "memorySlots": [
+    0
+  ],
+  "initialMemory": {
+    "0": 7
+  },
+  "environment": "mailroom",
+  "challenge": {
+    "size": 4,
+    "speed": 42
+  },
+  "examples": [
+    {
+      "inbox": [
+        0,
+        6,
+        7,
+        10,
+        14
+      ],
+      "outbox": [
+        0,
+        6,
+        0,
+        3,
+        0
+      ]
+    }
+  ],
+  "testPlan": {
+    "input": {
+      "kind": "integers",
+      "min": 0,
+      "max": 42,
+      "unique": false
+    },
+    "expectedOutput": "a=>a.map(day=>day%7)",
+    "visibleLength": 5,
+    "hiddenLengths": [
+      1,
+      4,
+      8
+    ],
+    "benchmarkInputs": [
+      [
+        0,
+        6,
+        7,
+        10,
+        14
+      ],
+      [
+        1,
+        42,
+        20,
+        8,
+        35,
+        13,
+        0,
+        29
+      ]
+    ],
+    "edgeInputs": [
+      [
+        0,
+        7,
+        14,
+        21
+      ],
+      [
+        6,
+        13,
+        20
+      ],
+      [
+        42,
+        29
+      ]
+    ]
+  }
+}

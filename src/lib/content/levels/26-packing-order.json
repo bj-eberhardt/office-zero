@@ -1,0 +1,118 @@
+{
+  "id": "26-packing-order",
+  "order": 26,
+  "translations": {
+    "de": {
+      "title": "Packauftrag",
+      "department": "Poststelle 0",
+      "description": "Mara bestellt nur die Kartons aus den Regalen, in denen die fehlende Anlage liegen könnte. Die Packlisten sollen zeigen, wie viele Schriftstücke und Kartons die Hauspost abholen muss.",
+      "objective": "Lies immer zwei Pakete. Das erste nennt die Stückzahl je Karton, das zweite die Anzahl der Kartons. Gib zuerst das Produkt der beiden Zahlen aus, dann die Kartonanzahl."
+    },
+    "en": {
+      "title": "Packing Order",
+      "department": "Mailroom 0",
+      "description": "Mara requests only the cartons from the shelves where the missing attachment might be. The packing lists tell the mailroom how many documents and cartons to collect.",
+      "objective": "Read two packages at a time. The first gives the number of items per carton, the second the number of cartons. Output their product first, then the number of cartons."
+    }
+  },
+  "legacy": false,
+  "source": {
+    "game": "Human Resource Machine",
+    "level": 20,
+    "url": "https://github.com/atesgoral/hrm-level-data/blob/main/index.json"
+  },
+  "additionalHints": [
+    {
+      "de": "Es gibt keinen Multiplikationsbefehl: Addiere die Stückzahl je Karton wiederholt zu einer Summe – einmal pro Karton.",
+      "en": "There is no multiplication command: repeatedly add the items per carton to a running total, once for each carton."
+    }
+  ],
+  "facts": [],
+  "availableOps": [
+    "input",
+    "output",
+    "store",
+    "load",
+    "add",
+    "jump",
+    "jumpZero",
+    "bumpDown"
+  ],
+  "unlocks": [],
+  "memorySlots": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "initialMemory": {
+    "4": 0
+  },
+  "challenge": {
+    "size": 20,
+    "speed": 283
+  },
+  "examples": [
+    {
+      "inbox": [
+        3,
+        4,
+        0,
+        5,
+        7,
+        0
+      ],
+      "outbox": [
+        12,
+        4,
+        0,
+        5,
+        0,
+        0
+      ]
+    }
+  ],
+  "environment": "mailroom",
+  "testPlan": {
+    "input": {
+      "kind": "integers",
+      "min": 0,
+      "max": 9,
+      "unique": false
+    },
+    "expectedOutput": "a=>a.flatMap((x,i)=>i%2?[]:[x*a[i+1],a[i+1]])",
+    "inputMultiple": 2,
+    "visibleLength": 6,
+    "hiddenLengths": [
+      12
+    ],
+    "benchmarkInputs": [
+      [
+        3,
+        4,
+        0,
+        5,
+        7,
+        0
+      ],
+      [
+        1,
+        8,
+        6,
+        1,
+        2,
+        3,
+        0,
+        0,
+        4,
+        2,
+        2,
+        4
+      ]
+    ],
+    "edgeInputs": [
+      [0,0]
+    ]
+  }
+}

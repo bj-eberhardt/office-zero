@@ -1,0 +1,87 @@
+{
+  "id": "06-triple-pricing",
+  "order": 6,
+  "translations": {
+    "de": {
+      "title": "Dreifach tarifieren",
+      "department": "Buchhaltung",
+      "description": "Toni rechnet dreifach ab: Ein Exemplar kostet X, drei kosten 3X. Die Differenz kommt in die Kaffeekasse – sofern dafür ein Formular existiert.",
+      "objective": "Gib je Paket den Originalpreis und danach den dreifachen Preis aus."
+    },
+    "en": {
+      "title": "Triple Pricing",
+      "department": "Accounting",
+      "description": "Toni is billing triple: one copy costs X, three cost 3X. The difference goes into the coffee fund—if there’s a form for that.",
+      "objective": "For each package, output the original price followed by triple that price."
+    }
+  },
+  "legacy": false,
+  "source": {
+    "game": "Human Resource Machine",
+    "level": 8,
+    "url": "https://github.com/atesgoral/hrm-level-data/blob/main/index.json"
+  },
+  "facts": [],
+  "availableOps": [
+    "input",
+    "output",
+    "store",
+    "load",
+    "add",
+    "jump"
+  ],
+  "unlocks": [],
+  "memorySlots": [
+    0
+  ],
+  "challenge": {
+    "size": 8,
+    "speed": 65
+  },
+  "examples": [
+    {
+      "inbox": [
+        4,
+        2,
+        2
+      ],
+      "outbox": [
+        4,
+        12,
+        2,
+        6,
+        2,
+        6
+      ]
+    }
+  ],
+  "environment": "accounting",
+  "testPlan": {
+    "input": {
+      "kind": "integers",
+      "min": 1,
+      "max": 9,
+      "unique": false
+    },
+    "expectedOutput": "a=>a.flatMap(x=>[x,3*x])",
+    "visibleLength": 3,
+    "hiddenLengths": [
+      6
+    ],
+    "benchmarkInputs": [
+      [
+        4,
+        2,
+        2
+      ],
+      [
+        1,
+        9,
+        3,
+        3,
+        2,
+        7
+      ]
+    ]
+  }
+}

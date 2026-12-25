@@ -1,0 +1,39 @@
+{
+  "id": "08-the-zero-point",
+  "order": 8,
+  "translations": {
+    "de": {
+      "title": "Die Nullstelle",
+      "department": "Prüfstelle",
+      "description": "Der Eingang ist voll mit Anträgen über 0 Euro. Die beantragen offenbar nichts. Leite sie nicht weiter; alle übrigen gehen an die Buchhaltung.",
+      "objective": "Leite nur Anträge weiter, deren Betrag nicht 0 Euro ist."
+    },
+    "en": {
+      "title": "The Zero Point",
+      "department": "Inspection Office",
+      "description": "The in-tray is full of applications for €0. They aren't asking for anything, apparently. Don't forward them; send all the others to accounting.",
+      "objective": "Forward only applications whose amount is not €0."
+    }
+  },
+  "legacy": true,
+  "source": { "game": "Human Resource Machine", "level": 7, "url": "https://github.com/atesgoral/hrm-level-data/blob/main/index.json#L2246-L2283" },
+  "facts": [],
+  "availableOps": ["input", "output", "store", "load", "add", "jump", "jumpZero"],
+  "unlocks": ["jumpZero"],
+  "memorySlots": [0, 1, 2, 3, 4, 5],
+  "testPlan": {
+    "input": { "kind": "integers", "min": -9, "max": 9, "unique": false, "fixedValues": [0, 0] },
+    "expectedOutput": "input => input.filter(value => value !== 0)",
+    "visibleLength": 5,
+    "hiddenLengths": [5, 6, 7],
+    "benchmarkInputs": [
+      [0,-9,4,9,0],
+      [4,0,0,-4,1,-1,2]
+    ]
+  },
+  "challenge": { "size": 4, "speed": 42 },
+  "examples": [
+    { "inbox": [4, 0, 9, 0, 2], "outbox": [4, 9, 2] }
+  ],
+  "environment": "filter"
+}

@@ -1,0 +1,159 @@
+{
+  "id": "53-room-in-the-register",
+  "order": 53,
+  "translations": {
+    "de": {
+      "title": "Platz im Register",
+      "department": "Registratur",
+      "description": "Die Etiketten sind gedruckt. Die Zentrale will die Datei auch ins Archiv übernehmen, aber dort gilt wieder das alte Kurzformat. Ruth soll die Buchstabenfolgen für die Ablage zusammenfassen.",
+      "objective": "Fasse nur direkt aufeinanderfolgende gleiche Buchstaben zusammen. Gib für jede Folge zuerst ihren Buchstaben aus, dann ihre Länge. Gib auch einzelne Buchstaben mit der Anzahl 1 aus. Aus AAABBA wird A, 3, B, 2, A, 1. Bei leerem Band gib nichts aus."
+    },
+    "en": {
+      "title": "Room in the Register",
+      "department": "Records",
+      "description": "The labels are printed. Head office wants to archive the file too, but the archive still uses the old compact format. Ruth has to group the consecutive letters for filing.",
+      "objective": "Group consecutive copies of the same letter. For each run, output its letter followed by its length. A single letter gets a count of 1. AAABBA becomes A, 3, B, 2, A, 1. For an empty belt, output nothing."
+    }
+  },
+  "additionalHints": [
+    {
+      "de": "Halte den aktuellen Buchstaben und seine Anzahl fest. Gib beides bei einem Buchstabenwechsel aus. Mit JUMP EMPTY kannst du auch die letzte Gruppe ausgeben, bevor das Programm endet.",
+      "en": "Keep track of the current letter and its count. Output both when the letter changes. Use JUMP EMPTY to output the last group before the program ends."
+    }
+  ],
+  "facts": [
+    {
+      "title": {
+        "de": "Lauflängenkodierung",
+        "en": "Run-length encoding"
+      },
+      "text": {
+        "de": "Lauflängenkodierung fasst nur gleiche, direkt aufeinanderfolgende Werte zusammen. Ein Durchlauf erzeugt pro Folge Wert und Länge; bei vielen Wiederholungen spart das Platz, bei wechselnden Werten nicht unbedingt.",
+        "en": "Run-length encoding combines only equal, consecutive values. One pass records each run's value and length; it saves space for repeated data, but not necessarily for varied data."
+      }
+    }
+  ],
+  "availableOps": [
+    "input",
+    "output",
+    "store",
+    "load",
+    "sub",
+    "jump",
+    "jumpZero",
+    "jumpEmpty",
+    "bumpUp"
+  ],
+  "unlocks": [],
+  "memorySlots": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "initialMemory": {
+    "3": 1
+  },
+  "environment": "archive",
+  "challenge": {
+    "size": 26,
+    "speed": 155
+  },
+  "examples": [
+    {
+      "inbox": [
+        "A",
+        "A",
+        "A",
+        "B",
+        "B",
+        "A"
+      ],
+      "outbox": [
+        "A",
+        3,
+        "B",
+        2,
+        "A",
+        1
+      ]
+    }
+  ],
+  "testPlan": {
+    "input": {
+      "kind": "generated",
+      "generate": "(len,draw)=>{let letter=draw(4);return Array.from({length:len},(_,index)=>{if(index>0&&draw(3)===0)letter=(letter+1+draw(3))%4;return 'ABKM'[letter];});}"
+    },
+    "expectedOutput": "a=>{const output=[];let previous;for(const letter of a){if(letter===previous){output[output.length-1]++;}else{output.push(letter,1);previous=letter;}}return output;}",
+    "visibleLength": 6,
+    "hiddenLengths": [
+      1,
+      4,
+      9,
+      16
+    ],
+    "benchmarkInputs": [
+      [
+        "A",
+        "A",
+        "A",
+        "B",
+        "B",
+        "A"
+      ],
+      [
+        "K",
+        "K",
+        "M",
+        "A",
+        "A",
+        "B",
+        "A",
+        "A",
+        "A"
+      ]
+    ],
+    "edgeInputs": [
+      [],
+      [
+        "A"
+      ],
+      [
+        "A",
+        "A",
+        "A",
+        "A",
+        "A",
+        "A",
+        "A",
+        "A",
+        "A",
+        "A",
+        "A",
+        "A",
+        "A",
+        "A",
+        "A",
+        "A"
+      ],
+      [
+        "A",
+        "B",
+        "A",
+        "B",
+        "A",
+        "B",
+        "A",
+        "B",
+        "A",
+        "B",
+        "A",
+        "B",
+        "A",
+        "B",
+        "A",
+        "B"
+      ]
+    ]
+  }
+}

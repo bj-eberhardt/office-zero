@@ -1,0 +1,39 @@
+{
+  "id": "11-adjustment-entries",
+  "order": 11,
+  "translations": {
+    "de": {
+      "title": "Korrekturposten",
+      "department": "Prüfstelle",
+      "description": "Das Kostenbüro verlangt, dass negative Korrekturen doppelt erfasst werden.",
+      "objective": "Verdopple negative Werte. Leite Null und positive Werte unverändert weiter. Behalte die Reihenfolge bei."
+    },
+    "en": {
+      "title": "Adjustment Entries",
+      "department": "Inspection Office",
+      "description": "The cost office wants negative corrections counted twice.",
+      "objective": "Double negative values. Send zero and positive values onward unchanged. Keep their original order."
+    }
+  },
+  "legacy": false,
+  "source": { "game": "Human Resource Machine", "level": 16, "url": "https://github.com/atesgoral/hrm-level-data/blob/main/index.json#L2572-L2609" },
+  "facts": [],
+  "availableOps": ["input", "output", "store", "add", "jump", "jumpNegative"],
+  "unlocks": ["jumpNegative"],
+  "memorySlots": [0],
+  "testPlan": {
+    "input": { "kind": "integers", "min": -9, "max": 9, "unique": false, "fixedValues": [-1, 0, 1] },
+    "expectedOutput": "input => input.map(value => value < 0 ? 2 * value : value)",
+    "visibleLength": 5,
+    "hiddenLengths": [4, 6, 8],
+    "benchmarkInputs": [
+      [0,-3,4,-1,1],
+      [-7,2,0,-1,3,-4]
+    ]
+  },
+  "challenge": { "size": 7, "speed": 56 },
+  "examples": [
+    { "inbox": [0, -3, 4, -1, 1], "outbox": [0, -6, 4, -2, 1] }
+  ],
+  "environment": "filter"
+}

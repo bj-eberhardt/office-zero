@@ -1,0 +1,128 @@
+{
+  "id": "20-batch-closeout",
+  "order": 20,
+  "translations": {
+    "de": {
+      "title": "Stapelabschluss",
+      "department": "Buchhaltung",
+      "description": "Die Buchhaltung will wissen, was in den Versandstapeln zusammenkommt. Eine 0 beendet jeden Stapel; leere Stapel haben keine Summe zu melden.",
+      "objective": "Eine 0 schließt den Stapel. Gib für jeden nichtleeren Stapel seine Summe aus, auch wenn sie null ist."
+    },
+    "en": {
+      "title": "Batch Closeout",
+      "department": "Accounting",
+      "description": "Accounting wants the total for each batch of mail. A 0 ends a batch; empty batches have no total to report.",
+      "objective": "Zero closes a batch. Output the sum of each nonempty batch, even when the sum is zero."
+    }
+  },
+  "legacy": false,
+  "source": {
+    "game": "Human Resource Machine",
+    "level": 21,
+    "url": "https://github.com/atesgoral/hrm-level-data/blob/main/index.json"
+  },
+  "facts": [],
+  "availableOps": [
+    "input",
+    "output",
+    "store",
+    "load",
+    "add",
+    "jump",
+    "jumpZero"
+  ],
+  "unlocks": [],
+  "memorySlots": [
+    0
+  ],
+  "feedback": {
+    "hints": [
+      {
+        "id": "levels.batch-closeout.emptyBatches",
+        "error": "wrong-output",
+        "test": "hidden",
+        "text": {
+          "de": "Dein Programm summiert nichtleere Stapel. Prüfe auch leere Stapel: Sie enden ebenfalls mit 0, dürfen aber keine Summe ausgeben.",
+          "en": "Your program sums nonempty batches. Check empty batches too: they also end with 0, but must not produce a total."
+        }
+      }
+    ]
+  },
+  "challenge": {
+    "size": 11,
+    "speed": 86
+  },
+  "examples": [
+    {
+      "inbox": [
+        0,
+        4,
+        -4,
+        0,
+        2,
+        1,
+        0
+      ],
+      "outbox": [
+        0,
+        3
+      ]
+    }
+  ],
+  "environment": "accounting",
+  "testPlan": {
+    "input": {
+      "kind": "generated",
+      "generate": "(len,draw)=>{const a=[];while(a.length<len){const n=Math.min(draw(4),len-a.length-1);for(let i=0;i<n;i++)a.push(\"122334\"[draw(6)]*(draw(2)?1:-1));a.push(0);}return a;}"
+    },
+    "expectedOutput": "a=>{const out=[];let sum=0,count=0;for(const x of a){if(x===0){if(count)out.push(sum);sum=0;count=0;}else{sum+=x;count++;}}return out;}",
+    "visibleLength": 7,
+    "hiddenLengths": [
+      14
+    ],
+    "benchmarkInputs": [
+      [
+        0,
+        4,
+        -4,
+        0,
+        2,
+        1,
+        0
+      ],
+      [
+        0,
+        2,
+        -4,
+        1,
+        0,
+        3,
+        -3,
+        0,
+        0,
+        -2,
+        -1,
+        0,
+        4,
+        0
+      ]
+    ],
+    "edgeInputs": [
+      [
+        0,
+        0
+      ],
+      [
+        4,
+        -4,
+        0
+      ],
+      [
+        0,
+        1,
+        0,
+        0
+      ]
+    ]
+  }
+}

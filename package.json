@@ -1,0 +1,39 @@
+{
+  "name": "office-zero",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "postbuild": "node scripts/sitemap.mjs",
+    "build:debug": "vite build --mode debug",
+    "preview": "vite preview",
+    "preview:debug": "vite preview --mode debug",
+    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "test": "vitest run",
+    "test:ci": "vitest run --reporter=default --reporter=html --reporter=junit --outputFile.html=test-results/unit/index.html --outputFile.junit=test-results/unit/junit.xml",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "test:e2e:production": "playwright test --config playwright.production.config.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@sveltejs/adapter-static": "^4.0.1",
+    "@sveltejs/kit": "^3.5.3",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@types/node": "^26.6.12",
+    "svelte": "^5.61.1",
+    "svelte-check": "^4.3.4",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.4",
+    "vitest": "^4.1.0",
+    "@vitest/ui": "^4.1.12"
+  },
+  "dependencies": {
+    "@lucide/svelte": "^1.94.0",
+    "babble-engine": "https://codeload.github.com/wrongfloor-dev/babble-engine/tar.gz/refs/tags/v1.5.1",
+    "gsap": "^3.15.1",
+    "pixi.js": "^8.23.0"
+  }
+}

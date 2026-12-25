@@ -1,0 +1,44 @@
+{
+  "id": "18-correcting-the-scan-order",
+  "order": 18,
+  "translations": {
+    "de": {
+      "title": "Scanfolge korrigieren",
+      "department": "Aktenarchiv",
+      "description": "Beim Digitalisieren ging die Stapelposition verloren. Addiere zu jedem Korrekturwert die Nummer des Blatts, damit Ruth die ursprüngliche Ablagekennung wiederherstellen kann.",
+      "objective": "Addiere 1 zum ersten Eingabewert, 2 zum zweiten, 3 zum dritten und so weiter. Gib die Summen in dieser Reihenfolge aus."
+    },
+    "en": {
+      "title": "Correcting the Scan Order",
+      "department": "Records Archive",
+      "description": "The stack position was lost during scanning. Add each sheet's position to its correction value so Ruth can restore the original filing code.",
+      "objective": "Add 1 to the first value, 2 to the second, 3 to the third, and so on. Output the sums in that order."
+    }
+  },
+  "legacy": false,
+  "additionalHints": [
+    {
+      "de": "Führe die aktuelle Position in einem eigenen Speicherfeld mit. Starte bei 1 und erhöhe sie nach jedem Paket.",
+      "en": "Keep the current position in its own memory slot. Start at 1 and increase it after each package."
+    }
+  ],
+  "facts": [],
+  "availableOps": ["input", "output", "store", "load", "add", "sub", "jump", "bumpUp"],
+  "unlocks": ["bumpUp"],
+  "memorySlots": [0, 1],
+  "testPlan": {
+    "input": { "kind": "integers", "min": -9, "max": 9, "unique": false },
+    "expectedOutput": "input => input.map((value, index) => value + index + 1)",
+    "visibleLength": 4,
+    "hiddenLengths": [1, 3, 6, 8],
+    "benchmarkInputs": [
+      [4,-2,0,-4],
+      [9,0,-3,2,-6,-6,4,-9]
+    ]
+  },
+  "challenge": { "size": 11, "speed": 80 },
+  "examples": [
+    { "inbox": [4, -2, 0, -4], "outbox": [5, 0, 3, 0] }
+  ],
+  "environment": "archive"
+}

@@ -1,0 +1,186 @@
+{
+  "engine": "wrongfloor-dev/babble-engine",
+  "version": "1.5.1",
+  "profiles": {
+    "mara": {
+      "style": "animal",
+      "voice": "pip",
+      "speed": 1.55
+    },
+    "toni": {
+      "style": "animal",
+      "voice": "bleep",
+      "speed": 1,
+      "breath": 0.25
+    },
+    "ruth": {
+      "style": "animal",
+      "voice": "fern",
+      "pitch": 226,
+      "speed": 0.75,
+      "breath": 0.24
+    }
+  },
+  "render": {
+    "sampleRate": 48000,
+    "room": true,
+    "roomSeed": 67108,
+    "seed": 1
+  },
+  "mix": {
+    "sampleRate": 24000,
+    "format": "mono MP3",
+    "bitrateKbps": 48,
+    "lufs": {
+      "mara": -30,
+      "toni": -31.5,
+      "ruth": -31.5
+    }
+  },
+  "clips": [
+    {
+      "speaker": "mara",
+      "seconds": 2,
+      "variant": 1,
+      "text": "Good morning. The file is ready."
+    },
+    {
+      "speaker": "mara",
+      "seconds": 2,
+      "variant": 2,
+      "text": "The file is ready. Good morning."
+    },
+    {
+      "speaker": "mara",
+      "seconds": 3,
+      "variant": 1,
+      "text": "See that file? This will work. We can do that now."
+    },
+    {
+      "speaker": "mara",
+      "seconds": 3,
+      "variant": 2,
+      "text": "This will work. See that file? We can do that now."
+    },
+    {
+      "speaker": "mara",
+      "seconds": 4,
+      "variant": 1,
+      "text": "The tray is on the left. I think this is the right drawer. There we are."
+    },
+    {
+      "speaker": "mara",
+      "seconds": 4,
+      "variant": 2,
+      "text": "I think this is the right drawer. The tray is on the left. There we are."
+    },
+    {
+      "speaker": "mara",
+      "seconds": 6,
+      "variant": 1,
+      "text": "There should be enough room in the cabinet. I think the note at the top explains the next step. The file is ready."
+    },
+    {
+      "speaker": "mara",
+      "seconds": 6,
+      "variant": 2,
+      "text": "I think the note at the top explains the next step. There should be enough room in the cabinet. The file is ready."
+    },
+    {
+      "speaker": "toni",
+      "seconds": 2,
+      "variant": 1,
+      "text": "I checked the notes."
+    },
+    {
+      "speaker": "toni",
+      "seconds": 2,
+      "variant": 2,
+      "text": "We can do that now."
+    },
+    {
+      "speaker": "toni",
+      "seconds": 3,
+      "variant": 1,
+      "text": "Almost ready. I will check now."
+    },
+    {
+      "speaker": "toni",
+      "seconds": 3,
+      "variant": 2,
+      "text": "I will check now. Almost ready."
+    },
+    {
+      "speaker": "toni",
+      "seconds": 4,
+      "variant": 1,
+      "text": "Is that right? Almost ready. There we are."
+    },
+    {
+      "speaker": "toni",
+      "seconds": 4,
+      "variant": 2,
+      "text": "Let me see. It goes here. We can do that now."
+    },
+    {
+      "speaker": "toni",
+      "seconds": 6,
+      "variant": 1,
+      "text": "The tray is on the left. The report is on the desk. We can do that now."
+    },
+    {
+      "speaker": "toni",
+      "seconds": 6,
+      "variant": 2,
+      "text": "The report is on the desk. The tray is on the left. We can do that now."
+    },
+    {
+      "speaker": "ruth",
+      "seconds": 2,
+      "variant": 1,
+      "text": "See that file?"
+    },
+    {
+      "speaker": "ruth",
+      "seconds": 2,
+      "variant": 2,
+      "text": "It is all here."
+    },
+    {
+      "speaker": "ruth",
+      "seconds": 3,
+      "variant": 1,
+      "text": "One moment. Let me see."
+    },
+    {
+      "speaker": "ruth",
+      "seconds": 3,
+      "variant": 2,
+      "text": "Let me see. One moment."
+    },
+    {
+      "speaker": "ruth",
+      "seconds": 4,
+      "variant": 1,
+      "text": "Right this way. This will work."
+    },
+    {
+      "speaker": "ruth",
+      "seconds": 4,
+      "variant": 2,
+      "text": "This will work. Right this way."
+    },
+    {
+      "speaker": "ruth",
+      "seconds": 6,
+      "variant": 1,
+      "text": "I will check now. It is all here. The file is ready."
+    },
+    {
+      "speaker": "ruth",
+      "seconds": 6,
+      "variant": 2,
+      "text": "It is on top. The tray is on the left. There we are."
+    }
+  ]
+}

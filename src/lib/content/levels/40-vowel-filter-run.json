@@ -1,0 +1,145 @@
+{
+  "id": "40-vowel-filter-run",
+  "order": 40,
+  "translations": {
+    "de": {
+      "title": "Vokalstrecke",
+      "department": "Prüfbüro",
+      "description": "Die Karteikarten enthalten ausgeschriebene Namen, die alte Suchmaske erwartet Kürzel ohne Vokale. Ruth notiert die Zahl der gestrichenen Vokale, damit sich die Kürzung später überprüfen lässt.",
+      "objective": "Eine 0 beendet jeweils einen Block aus Buchstabenpaketen. Gib alle Buchstaben außer A, E, I, O und U in der Eingabereihenfolge aus. Gib anstelle der abschließenden 0 die Anzahl der weggelassenen Vokale aus. Ein leerer Block ergibt die Anzahl 0."
+    },
+    "en": {
+      "title": "Vowel Filter Run",
+      "department": "Inspection Office",
+      "description": "The index cards spell out the names, while the old search form expects codes with the vowels removed. Ruth records the number of vowels removed so the abbreviations can be checked later.",
+      "objective": "A 0 ends each block of letter packages. Output all letters except A, E, I, O and U in their original order. In place of the closing 0, output the number of vowels removed. For an empty block, output a count of 0."
+    }
+  },
+  "legacy": false,
+  "source": {
+    "game": "Human Resource Machine",
+    "level": 34,
+    "url": "https://github.com/atesgoral/hrm-level-data/blob/main/index.json"
+  },
+  "facts": [],
+  "availableOps": [
+    "input",
+    "output",
+    "store",
+    "load",
+    "sub",
+    "jump",
+    "jumpZero",
+    "bumpUp"
+  ],
+  "unlocks": [],
+  "memorySlots": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+  ],
+  "initialMemory": {
+    "0": "A",
+    "1": "E",
+    "2": "I",
+    "3": "O",
+    "4": "U",
+    "5": 0
+  },
+  "allowIndirect": true,
+  "challenge": {
+    "size": 21,
+    "speed": 663
+  },
+  "examples": [
+    {
+      "inbox": [
+        "H",
+        "A",
+        "L",
+        "L",
+        "O",
+        0,
+        "A",
+        "U",
+        0
+      ],
+      "outbox": [
+        "H",
+        "L",
+        "L",
+        2,
+        2
+      ]
+    }
+  ],
+  "environment": "filter",
+  "testPlan": {
+    "input": {
+      "kind": "generated",
+      "generate": "(len,draw)=>Array.from({length:len},(_,i)=>i===len-1?0:\"AEIOUHKLMPR\"[draw(11)])"
+    },
+    "expectedOutput": "a=>{const out=[];let count=0;for(const x of a){if(x===0){out.push(count);count=0;}else if(\"AEIOU\".includes(x))count++;else out.push(x);}return out;}",
+    "visibleLength": 9,
+    "hiddenLengths": [
+      18
+    ],
+    "benchmarkInputs": [
+      [
+        "H",
+        "A",
+        "E",
+        "L",
+        "I",
+        0,
+        0,
+        "O",
+        "U",
+        0
+      ],
+      [
+        "M",
+        "A",
+        "P",
+        "P",
+        "E",
+        0,
+        "I",
+        "O",
+        "U",
+        0,
+        0,
+        "K",
+        "R",
+        "T",
+        0,
+        "A",
+        "K",
+        0
+      ]
+    ],
+    "edgeInputs": [
+      [
+        0,
+        0
+      ],
+      [
+        "P",
+        0,
+        "A",
+        "E",
+        "I",
+        "O",
+        "U",
+        0
+      ]
+    ]
+  }
+}

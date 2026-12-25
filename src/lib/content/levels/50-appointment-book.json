@@ -1,0 +1,134 @@
+{
+  "id": "50-appointment-book",
+  "order": 50,
+  "translations": {
+    "de": {
+      "title": "Terminvergabe",
+      "department": "Zahlenbüro",
+      "description": "Die Zentrale bewilligt fürs Erste genau eine Bearbeitung pro Tag. Toni trägt die Termine ein. Im Antrag auf mehr Kapazität soll er schon angeben, wann er Zeit hat, ihn zu bearbeiten.",
+      "objective": "Lies pro Akte zwei Pakete mit Aktennummer und Wunschtag. Die Wunschtage sind aufsteigend sortiert und beginnen bei 1. Vergib in Eingabereihenfolge den ersten freien Tag ab dem Wunschtag, höchstens eine Akte pro Tag. Gib je Akte zuerst ihre Nummer aus, dann den zugewiesenen Tag."
+    },
+    "en": {
+      "title": "Appointment Book",
+      "department": "Numbers Office",
+      "description": "For now, head office has approved one case per day. Toni books the dates. On the request for more capacity, he has to say when he'll have time to process it.",
+      "objective": "Read two packages per case, the case number and requested day. Requested days are sorted and start at 1. Assign each case the first free day on or after its request, in input order, with at most one case per day. Output its number followed by its assigned day."
+    }
+  },
+  "facts": [
+    {
+      "title": {
+        "de": "Greedy: der früheste freie Termin",
+        "en": "Greedy: the earliest available date"
+      },
+      "text": {
+        "de": "Ein Greedy-Verfahren trifft die nächste lokale Wahl sofort. Den ersten freien Tag ab dem Wunschtermin zu vergeben hält frühere Tage verfügbar und erhält die vorgegebene Bearbeitungsreihenfolge.",
+        "en": "A greedy method makes the next local choice immediately. Assigning the first free day on or after a request keeps earlier dates available and preserves the required processing order."
+      }
+    }
+  ],
+  "additionalHints": [
+    {
+      "de": "Merke dir den zuletzt vergebenen Tag. Für die nächste Akte suche ab dem späteren Tag von Wunschtag und zuletzt vergebenem Tag plus 1 weiter.",
+      "en": "Keep track of the last assigned day. For the next case, continue searching from the later of its requested day and the last assigned day plus 1."
+    }
+  ],
+  "availableOps": [
+    "input",
+    "output",
+    "store",
+    "load",
+    "sub",
+    "jump",
+    "jumpZero",
+    "jumpNegative",
+    "bumpUp"
+  ],
+  "unlocks": [],
+  "memorySlots": [
+    0,
+    1,
+    2
+  ],
+  "initialMemory": {
+    "0": 0
+  },
+  "environment": "accounting",
+  "challenge": {
+    "size": 16,
+    "speed": 114
+  },
+  "examples": [
+    {
+      "inbox": [
+        101,
+        2,
+        102,
+        2,
+        103,
+        5
+      ],
+      "outbox": [
+        101,
+        2,
+        102,
+        3,
+        103,
+        5
+      ]
+    }
+  ],
+  "testPlan": {
+    "input": {
+      "kind": "generated",
+      "generate": "(len,draw)=>{const days=Array.from({length:len/2},()=>1+draw(14)).sort((a,b)=>a-b);return days.flatMap((day,i)=>[101+i,day]);}"
+    },
+    "expectedOutput": "a=>{let last=0;return a.flatMap((id,i)=>i%2===0?[id,last=Math.max(a[i+1],last+1)]:[]);}",
+    "inputMultiple": 2,
+    "visibleLength": 6,
+    "hiddenLengths": [
+      2,
+      4,
+      8,
+      12
+    ],
+    "benchmarkInputs": [
+      [
+        101,
+        2,
+        102,
+        2,
+        103,
+        2,
+        104,
+        5,
+        105,
+        9
+      ],
+      [
+        101,
+        1,
+        102,
+        4,
+        103,
+        4
+      ]
+    ],
+    "edgeInputs": [
+      [
+        101,
+        1,
+        102,
+        1,
+        103,
+        2,
+        104,
+        2
+      ],
+      [
+        101,
+        8
+      ]
+    ]
+  }
+}

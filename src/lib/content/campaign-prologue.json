@@ -1,0 +1,14 @@
+{
+  "lines": [
+    {
+      "id": "prologue.welcome",
+      "speaker": "mara",
+      "action": "greet"
+    },
+    {
+      "id": "prologue.assignment",
+      "speaker": "mara",
+      "action": "point"
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "id": "24-alert-and-all-clear",
+  "order": 24,
+  "translations": {
+    "de": {
+      "title": "Alarm und Entwarnung",
+      "department": "Zahlenbüro",
+      "description": "Tonis Liste der Minusstände hat der Prüfstelle den Posteingang verstopft. Für die Suche nach der fehlenden Anlage will sie künftig nur wissen, wann sie Ausgaben sperren oder wieder freigeben muss.",
+      "objective": "Jedes Paket enthält eine Buchung. Starte mit Saldo 0 und addiere jeden Betrag. Gib den neuen Saldo nur aus, wenn er von 0 oder höher ins Minus fällt oder aus dem Minus auf 0 oder höher steigt."
+    },
+    "en": {
+      "title": "Alert and All Clear",
+      "department": "Numbers Office",
+      "description": "Toni's list of negative balances has clogged the auditors' inbox. For the search for the missing attachment, they only need to know when to freeze spending and when to release it.",
+      "objective": "Each package contains a transaction. Start at a balance of 0 and add each amount. Output the new balance only when it drops from 0 or above to below 0, or rises from below 0 to 0 or above."
+    }
+  },
+  "legacy": false,
+  "facts": [],
+  "availableOps": ["input", "output", "store", "add", "jump", "jumpNegative"],
+  "unlocks": [],
+  "memorySlots": [0],
+  "testPlan": {
+    "input": { "kind": "integers", "min": -9, "max": 9, "unique": false, "fixedValues": [-3, 0, 3] },
+    "expectedOutput": "input => { const alerts = []; let balance = 0; for (const value of input) { const previous = balance; balance += value; if ((previous < 0) !== (balance < 0)) alerts.push(balance); } return alerts; }",
+    "visibleLength": 6,
+    "hiddenLengths": [4, 5, 7, 9],
+    "benchmarkInputs": [
+      [-3,0,3,5,-6,4],
+      [3,-3,-2,-3,0,5,-4,8,-1]
+    ],
+    "edgeInputs": [
+      [3,0,-3,1]
+    ]
+  },
+  "challenge": { "size": 15, "speed": 75 },
+  "examples": [
+    { "inbox": [-3, 3, 0, 5, -6, 4], "outbox": [-3, 0, -1, 3] },
+    { "inbox": [3, 0, -3, 1], "outbox": [] }
+  ],
+  "environment": "accounting"
+}

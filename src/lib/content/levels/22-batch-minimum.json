@@ -1,0 +1,126 @@
+{
+  "id": "22-batch-minimum",
+  "order": 22,
+  "translations": {
+    "de": {
+      "title": "Tiefstwert pro Stapel",
+      "department": "Prüfbüro",
+      "description": "Die niedrigsten Werte in den Stapeln markieren die ältesten Versandpositionen.",
+      "objective": "Gib je nichtleerem, durch 0 beendetem Stapel das Minimum und danach seine Häufigkeit aus. Überspringe leere Stapel."
+    },
+    "en": {
+      "title": "Batch Minimum",
+      "department": "Inspection Office",
+      "description": "The lowest values in the batches mark the oldest shipments.",
+      "objective": "For each nonempty batch terminated by zero, output its minimum and how often it occurs. Skip empty batches."
+    }
+  },
+  "legacy": false,
+  "source": {
+    "game": "Human Resource Machine",
+    "level": 23,
+    "url": "https://github.com/atesgoral/hrm-level-data/blob/main/index.json"
+  },
+  "facts": [],
+  "availableOps": [
+    "input",
+    "output",
+    "store",
+    "load",
+    "sub",
+    "jump",
+    "jumpZero",
+    "jumpNegative",
+    "bumpUp"
+  ],
+  "unlocks": [],
+  "memorySlots": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "initialMemory": {
+    "3": 1
+  },
+  "challenge": {
+    "size": 24,
+    "speed": 152
+  },
+  "examples": [
+    {
+      "inbox": [
+        0,
+        4,
+        2,
+        2,
+        0,
+        6,
+        0
+      ],
+      "outbox": [
+        2,
+        2,
+        6,
+        1
+      ]
+    }
+  ],
+  "environment": "filter",
+  "testPlan": {
+    "input": {
+      "kind": "generated",
+      "generate": "(len,draw)=>{const a=[]; while(a.length<len){const n=Math.min(1+draw(5),len-a.length-1); for(let j=0;j<n;j++)a.push(1+draw(9)); a.push(0);} return a;}"
+    },
+    "expectedOutput": "a=>{const out=[];let group=[];for(const x of a){if(x===0){if(group.length){const min=Math.min(...group);out.push(min,group.filter(y=>y===min).length);}group=[];}else group.push(x);}return out;}",
+    "visibleLength": 7,
+    "hiddenLengths": [
+      14
+    ],
+    "benchmarkInputs": [
+      [
+        0,
+        4,
+        2,
+        3,
+        2,
+        0,
+        6,
+        0
+      ],
+      [
+        5,
+        3,
+        3,
+        4,
+        0,
+        2,
+        1,
+        0,
+        0,
+        7,
+        9,
+        6,
+        6,
+        0
+      ]
+    ],
+    "edgeInputs": [
+      [
+        0,
+        0
+      ],
+      [
+        1,
+        -1,
+        -1,
+        0
+      ],
+      [
+        -4,
+        -3,
+        0
+      ]
+    ]
+  }
+}

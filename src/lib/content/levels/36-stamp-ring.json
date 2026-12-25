@@ -1,0 +1,58 @@
+{
+  "id": "36-stamp-ring",
+  "order": 36,
+  "translations": {
+    "de": {
+      "title": "Stempel im Rundlauf",
+      "department": "Aktenarchiv",
+      "description": "Zwischen den Unterlagen steckt der alte Laufzettel zur fehlenden Anlage. Die Prüfzeichen darauf sind verblasst. Lesbar sind noch das Startfach und die Zahl der Abdrucke des Rundstempels.",
+      "objective": "Lies je zwei Pakete mit Startfach und Anzahl der Buchstaben. Gib so viele Buchstaben aus dem Speicher aus, beginnend im Startfach. Folge der Reihenfolge 1, 2, 3 und springe nach Fach 3 wieder zu Fach 1."
+    },
+    "en": {
+      "title": "Stamp Ring",
+      "department": "Records Archive",
+      "description": "The old routing slip for the missing attachment is tucked among the documents. The inspection marks have faded. The first slot and the number of impressions from the rotary stamp are still legible.",
+      "objective": "Read two packages at a time, a starting slot and a letter count. Output that many letters from memory, beginning in the starting slot. Follow the order 1, 2, 3 and return to slot 1 after slot 3."
+    }
+  },
+  "facts": [
+    {
+      "title": {
+        "de": "Ringpuffer und Umlauf",
+        "en": "Circular buffers and wraparound"
+      },
+      "text": {
+        "de": "Ein Ring verbindet das letzte Fach wieder mit dem ersten. Nach jedem Schritt wird der Index weitergeschaltet und am Ende zurückgesetzt; das ist ein Ringpuffer mit fester Kapazität.",
+        "en": "A ring connects the last slot back to the first. Advance the index at each step and reset it at the end: this is a fixed-capacity circular buffer."
+      }
+    }
+  ],
+  "availableOps": ["input", "output", "store", "load", "sub", "bumpUp", "bumpDown", "jump", "jumpZero"],
+  "unlocks": [],
+  "memorySlots": [0, 1, 2, 3, 4, 5],
+  "initialMemory": { "1": "K", "2": "M", "3": "R", "5": 4 },
+  "allowIndirect": true,
+  "legacy": false,
+  "source": { "game": "Human Resource Machine", "level": 30, "url": "https://github.com/atesgoral/hrm-level-data/blob/main/index.json#L3138-L3180" },
+  "testPlan": {
+    "input": { "kind": "integers", "min": 1, "max": 3, "unique": false },
+    "expectedOutput": "(input, memory) => input.flatMap((start, index) => index % 2 === 0 ? Array.from({ length: input[index + 1] }, (_, offset) => memory[(start - 1 + offset) % 3 + 1]) : [])",
+    "inputMultiple": 2,
+    "visibleLength": 4,
+    "hiddenLengths": [2, 6, 8],
+    "benchmarkInputs": [
+      [3,3,2,1],
+      [1,2,3,1,2,3]
+    ],
+    "edgeInputs": [
+      [2,3],
+      [3,3,2,3]
+    ]
+  },
+  "challenge": { "size": 16, "speed": 88 },
+  "examples": [
+    { "inbox": [3, 3, 2, 1], "outbox": ["R", "K", "M", "M"] },
+    { "inbox": [3, 3, 2, 3], "outbox": ["R", "K", "M", "M", "R", "K"] }
+  ],
+  "environment": "archive"
+}

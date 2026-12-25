@@ -1,0 +1,43 @@
+{
+  "id": "19-descending-check-run",
+  "order": 19,
+  "translations": {
+    "de": {
+      "title": "Absteigende Prüfreihe",
+      "department": "Aktenarchiv",
+      "description": "Ruth schätzt die Bearbeitungszeit in Zehn-Minuten-Runden. Lies für jeden Auftrag die Anzahl der Runden und den Startwert der Anzeige. Gib genau so viele Werte aus: vom Startwert an, jedes Mal eins kleiner.",
+      "objective": "Lies je eine Anzahl und einen Startwert. Gib genau so viele Werte aus, beginnend beim Startwert und jedes Mal um eins kleiner."
+    },
+    "en": {
+      "title": "Descending Check Run",
+      "department": "Records Archive",
+      "description": "Ruth estimates processing time in ten-minute rounds. For each task, read the number of rounds and the display's starting value. Output exactly that many values, starting there and decreasing by one each time.",
+      "objective": "Read a count and a starting value. Output that many values, starting at the given value and decreasing by one each time."
+    }
+  },
+  "legacy": false,
+  "source": { "game": "Human Resource Machine", "level": 19, "url": "https://github.com/atesgoral/hrm-level-data/blob/main/index.json#L2670-L2709" },
+  "facts": [],
+  "availableOps": ["input", "output", "store", "load", "jump", "jumpZero", "bumpDown"],
+  "unlocks": ["bumpDown"],
+  "memorySlots": [0, 1],
+  "testPlan": {
+    "input": { "kind": "integers", "min": 1, "max": 4, "unique": false },
+    "expectedOutput": "input => input.flatMap((count, index) => index % 2 === 0 ? Array.from({ length: count }, (_, offset) => input[index + 1] - offset) : [])",
+    "inputMultiple": 2,
+    "visibleLength": 4,
+    "hiddenLengths": [2, 6, 8],
+    "benchmarkInputs": [
+      [1,2,4,1],
+      [2,3,3,1,1,4]
+    ],
+    "edgeInputs": [
+      [4,4,4,1]
+    ]
+  },
+  "challenge": { "size": 10, "speed": 78 },
+  "examples": [
+    { "inbox": [1, 2, 4, 1], "outbox": [2, 1, 0, -1, -2] }
+  ],
+  "environment": "archive"
+}

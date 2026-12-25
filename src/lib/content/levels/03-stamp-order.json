@@ -1,0 +1,89 @@
+{
+  "id": "03-stamp-order",
+  "order": 3,
+  "translations": {
+    "de": {
+      "title": "Stempelauftrag",
+      "department": "Poststelle 0",
+      "description": "Der Stempel für den Postausgang liegt in Einzelteilen bereit. Setze die vereinbarte Probefolge zusammen.",
+      "objective": "Gib genau P, O, S und T aus. Die Stempel stehen im Speicher."
+    },
+    "en": {
+      "title": "Stamp Order",
+      "department": "Mailroom 0",
+      "description": "The outgoing-mail stamp is ready in pieces. Assemble the agreed trial sequence.",
+      "objective": "Output P, O, S and T in that order. The stamps are in memory."
+    }
+  },
+  "introHint": {
+    "de": "LOAD holt den Buchstaben aus dem angegebenen Speicherfeld in deine Hand. Mit OUTPUT gibst du ihn aus.",
+    "en": "LOAD picks up the letter from the selected memory slot. Use OUTPUT to send it out."
+  },
+  "legacy": false,
+  "source": {
+    "game": "Human Resource Machine",
+    "level": 3,
+    "url": "https://github.com/atesgoral/hrm-level-data/blob/main/index.json"
+  },
+  "facts": [
+    {
+      "title": {
+        "de": "Daten und Speicheradressen",
+        "en": "Data and memory addresses"
+      },
+      "text": {
+        "de": "Daten liegen im Arbeitsspeicher an bestimmten Adressen. Ein Programm verwendet eine Adresse, um den dort gespeicherten Wert zu lesen oder zu ändern. Hier werden die Buchstaben über ihre Speicheradressen geladen.",
+        "en": "Data is stored at specific addresses in memory. A program uses an address to read or change the value stored there. In this assignment, the letters are loaded from their memory addresses."
+      }
+    }
+  ],
+  "availableOps": [
+    "output",
+    "load"
+  ],
+  "unlocks": [
+    "load"
+  ],
+  "memorySlots": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "initialMemory": {
+    "0": "S",
+    "1": "O",
+    "2": "X",
+    "3": "P",
+    "4": "T"
+  },
+  "challenge": {
+    "size": 8,
+    "speed": 8
+  },
+  "examples": [
+    {
+      "inbox": [],
+      "outbox": [
+        "P",
+        "O",
+        "S",
+        "T"
+      ]
+    }
+  ],
+  "environment": "mailroom",
+  "testCases": [
+    {
+      "input": [],
+      "expectedOutput": [
+        "P",
+        "O",
+        "S",
+        "T"
+      ],
+      "hidden": false
+    }
+  ]
+}

@@ -1,0 +1,153 @@
+{
+  "id": "39-stock-report",
+  "order": 39,
+  "translations": {
+    "de": {
+      "title": "Bestandsmeldung",
+      "department": "Registratur",
+      "description": "Mit den lesbaren Kürzeln kann Ruth die Suche eingrenzen. Sie beginnt mit den Anfangsbuchstaben und prüft, wie viele Einträge pro Buchstabe im Register stehen. So weiß sie, wie viele Karteikarten sie ausheben muss.",
+      "objective": "Jedes Paket enthält einen Suchbuchstaben. Zähle, wie oft er ab Speicherfeld 0 bis zur ersten 0 im Bestand steht. Gib den Buchstaben aus, dann die Trefferzahl, auch wenn sie 0 ist."
+    },
+    "en": {
+      "title": "Stock Report",
+      "department": "Records Archive",
+      "description": "With the codes readable, Ruth can narrow the search. She starts with the initials and checks how many entries each one has in the index. That tells her how many cards to pull.",
+      "objective": "Each package contains a letter to look up. Count its occurrences in memory from slot 0 up to the first stored 0. Output the letter, then the count, even if it is 0."
+    }
+  },
+  "legacy": false,
+  "source": {
+    "game": "Human Resource Machine",
+    "level": 32,
+    "url": "https://github.com/atesgoral/hrm-level-data/blob/main/index.json"
+  },
+  "facts": [],
+  "availableOps": [
+    "input",
+    "output",
+    "store",
+    "load",
+    "sub",
+    "jump",
+    "jumpZero",
+    "bumpUp"
+  ],
+  "unlocks": [],
+  "memorySlots": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24
+  ],
+  "initialMemory": {
+    "0": "A",
+    "1": "K",
+    "2": "K",
+    "3": "M",
+    "4": "R",
+    "5": "T",
+    "6": "A",
+    "7": "K",
+    "8": "M",
+    "9": "R",
+    "10": "R",
+    "11": "M",
+    "12": "A",
+    "13": "K",
+    "14": "T",
+    "15": "M",
+    "16": "R",
+    "17": "K",
+    "18": "R",
+    "19": "T",
+    "20": "K",
+    "21": 0
+  },
+  "allowIndirect": true,
+  "challenge": {
+    "size": 17,
+    "speed": 1898
+  },
+  "examples": [
+    {
+      "inbox": [
+        "K",
+        "X",
+        "R",
+        "A"
+      ],
+      "outbox": [
+        "K",
+        6,
+        "X",
+        0,
+        "R",
+        5,
+        "A",
+        3
+      ]
+    }
+  ],
+  "environment": "archive",
+  "testPlan": {
+    "input": {
+      "kind": "choices",
+      "values": [
+        "A",
+        "K",
+        "M",
+        "R",
+        "T",
+        "X"
+      ],
+      "unique": false
+    },
+    "expectedOutput": "(a,m)=>a.flatMap(x=>{let count=0;for(let i=0;m[i]!==0;i++)if(m[i]===x)count++;return[x,count];})",
+    "visibleLength": 4,
+    "hiddenLengths": [
+      8
+    ],
+    "benchmarkInputs": [
+      [
+        "K",
+        "X",
+        "R",
+        "A"
+      ],
+      [
+        "K",
+        "K",
+        "X",
+        "M",
+        "T",
+        "A",
+        "X",
+        "R"
+      ]
+    ],
+    "edgeInputs": [
+      ["K","K","X","X","M","T"]
+    ]
+  }
+}

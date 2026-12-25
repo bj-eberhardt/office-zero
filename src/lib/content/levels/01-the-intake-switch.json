@@ -1,0 +1,50 @@
+{
+  "id": "01-the-intake-switch",
+  "order": 1,
+  "translations": {
+    "de": {
+      "title": "Der Eingangsschalter",
+      "department": "Poststelle 0",
+      "description": "Dein erster Auftrag in der Poststelle. Leite drei nummerierte Hauspostsendungen unverändert ans Ausgangsband. Mara nimmt sie dort entgegen.",
+      "objective": "Jeden Wert aus INPUT nach OUTPUT bringen."
+    },
+    "en": {
+      "title": "The Intake Switch",
+      "department": "Mailroom 0",
+      "description": "Your first mailroom assignment. Forward three numbered items unchanged to the output belt. Mara will take them there.",
+      "objective": "Move every value from INPUT to OUTPUT."
+    }
+  },
+  "legacy": true,
+  "source": { "game": "Human Resource Machine", "level": 1, "url": "https://github.com/atesgoral/hrm-level-data/blob/main/index.json#L2047-L2084" },
+  "facts": [
+    {
+      "title": {
+        "de": "EVA-Prinzip",
+        "en": "Input–Process–Output"
+      },
+      "text": {
+        "de": "Computerprogramme arbeiten oft nach dem EVA-Prinzip: Eingabe, Verarbeitung, Ausgabe. Hier besteht die Verarbeitung darin, jeden eingehenden Wert unverändert wieder auszugeben.",
+        "en": "Programs often follow an input-process-output pattern. Here, processing simply means outputting each incoming value unchanged."
+      }
+    }
+  ],
+  "availableOps": ["input", "output"],
+  "unlocks": ["input", "output"],
+  "memorySlots": [],
+  "testPlan": {
+    "input": { "kind": "integers", "min": -9, "max": 9, "unique": true },
+    "expectedOutput": "input => [...input]",
+    "visibleLength": 3,
+    "hiddenLengths": [3],
+    "benchmarkInputs": [
+      [3,-7,0],
+      [-9,9,1]
+    ]
+  },
+  "challenge": { "size": 6, "speed": 12 },
+  "examples": [
+    { "inbox": [3, -7, 0], "outbox": [3, -7, 0] }
+  ],
+  "environment": "mailroom"
+}
