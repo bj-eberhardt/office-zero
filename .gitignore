@@ -12,7 +12,7 @@ dist/
 # Test and coverage output
 coverage/
 playwright-report/
-test-results/
+test-results*/
 
 # Environment and local configuration
 .env

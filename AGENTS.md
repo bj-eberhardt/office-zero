@@ -41,6 +41,10 @@ Check functional content independently of the language. Use stable level IDs, co
 
 Accessibility still matters: use appropriate native HTML elements, labels, and ARIA attributes for users and assistive technologies. These properties are not test selectors by default.
 
+### Visual documentation
+
+When a change affects the app's design or visual presentation, regenerate and update the screenshots referenced by `README.md`. Run `npm run build:debug` followed by `npm run test:e2e:screenshots`, review the generated images in `docs/screenshots/`, and include any updated screenshots in the change.
+
 ## Commands
 
 ```bash
@@ -54,7 +58,7 @@ npm run build         # Build for production
 npm run preview       # Preview the production build locally
 ```
 
-Playwright end-to-end tests do not build the required app themselves. For debug E2E tests, run `npm run build:debug` first, then `npm run test:e2e`; for production E2E tests, run `npm run build` first, then `npm run test:e2e:production`. The Playwright configuration runs regular debug browser tests with two workers and moves `office-worker.spec.ts` and `@sequential` tests to a single sequential worker.
+Playwright end-to-end tests do not build the required app themselves. For debug E2E tests, run `npm run build:debug` first, then `npm run test:e2e`; for production E2E tests, run `npm run build` first, then `npm run test:e2e:production`. To regenerate the README screenshots, run `npm run build:debug` followed by `npm run test:e2e:screenshots`. The Playwright configuration runs regular debug browser tests with two workers and moves `office-worker.spec.ts` and `@sequential` tests to a single sequential worker.
 
 For a change, run at least the relevant test and `npm run check`. Also run `npm run build` for changes to the build, routing, or PWA behavior; for changes to important user flows, run the appropriate debug or production E2E suite.
 
