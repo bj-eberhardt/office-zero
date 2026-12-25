@@ -15,6 +15,7 @@
     "test:ci": "vitest run --reporter=default --reporter=html --reporter=junit --outputFile.html=test-results/unit/index.html --outputFile.junit=test-results/unit/junit.xml",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:e2e:screenshots": "playwright test --project=chromium-sequential tests/readme-screenshots.spec.ts",
     "test:e2e:production": "playwright test --config playwright.production.config.ts"
   },
   "devDependencies": {
