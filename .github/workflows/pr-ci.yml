@@ -48,7 +48,7 @@ jobs:
           - name: Debug E2E
             build: build:debug
             test: test:e2e
-            workers: 3
+            workers: 1
             artifact: debug-playwright
           - name: Production E2E
             build: build
