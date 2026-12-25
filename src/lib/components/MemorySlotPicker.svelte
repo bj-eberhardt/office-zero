@@ -84,7 +84,7 @@
     disabled={slots.length === 0}
     onclick={toggle}
   >
-    <span>{formatMemoryOperand(operand, !allowIndirect)}</span>
+    <span>{formatMemoryOperand(operand)}</span>
     <ChevronDown class="chevron" size={14} strokeWidth={2} aria-hidden="true" focusable="false" data-testid="operand-chevron" />
   </button>
   {#if open}
@@ -114,7 +114,7 @@
               close(true);
               onSelect(pickIndirect ? { mode: 'indirect', slot } : slot);
             }}
-          >{formatMemoryOperand(slot, !allowIndirect || pickIndirect)}</button>
+          >{formatMemoryOperand(pickIndirect ? { mode: 'indirect', slot } : slot)}</button>
         {/each}
       </div>
     </div>

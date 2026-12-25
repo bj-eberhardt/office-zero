@@ -231,8 +231,7 @@ export function isPackageValue(data: unknown): data is PackageValue {
   return Number.isSafeInteger(data) || (typeof data === 'string' && /^[A-Z]$/.test(data));
 }
 
-export function formatMemoryOperand(operand?: MemoryOperand, decorateDirect = false): string {
+export function formatMemoryOperand(operand?: MemoryOperand): string {
   if (typeof operand === 'object') return `[${operand.slot}]`;
-  const text = String(operand ?? '—');
-  return decorateDirect ? `[${text}]` : text;
+  return String(operand ?? '—');
 }

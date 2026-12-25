@@ -566,7 +566,7 @@
             <span class="instruction-name">{labelFor(row.instruction.op)}</span>
             {#if row.preview}
               {#if needsMemoryOperand(row.instruction.op)}
-                <span class="preview-operand">{formatMemoryOperand(typeof row.instruction.operand !== 'string' ? row.instruction.operand : undefined, !allowIndirect)}</span>
+                <span class="preview-operand">{formatMemoryOperand(typeof row.instruction.operand !== 'string' ? row.instruction.operand : undefined)}</span>
               {/if}
             {:else}
               {#if needsMemoryOperand(row.instruction.op)}
