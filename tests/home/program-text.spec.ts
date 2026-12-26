@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from './fixtures';
-import { expectOrder, openWorkspace } from './helpers';
+import { disableSolutionAutoload, expectOrder, openWorkspace } from './helpers';
 
 test('copies the applied Office Zero program with comments to the clipboard', { tag: '@sequential' }, async ({ context, page }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -77,6 +77,89 @@ test('edits, imports and exports Office Zero program text through the expandable
   await expectOrder(rows, 'input', 'output');
 });
 
+test('moves a jump above a comment while keeping its target on INPUT', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/?debug=1');
+  await disableSolutionAutoload(page);
+  await page.getByTestId('level-08-the-zero-point').click();
+  const report = page.getByTestId('control-report-toggle');
+  const source = page.getByTestId('officezero-program-source');
+  await report.click();
+  await source.fill('a:\nINPUT\nCOMMENT ready\nJUMP ZERO a');
+  await page.getByTestId('officezero-program-apply').click();
+  await report.click();
+  const comment = page.getByTestId('comment-row');
+  const jump = page.getByTestId('program-row').last();
+  const arrow = page.getByTestId('jump-arrow');
+  await expect(comment).toHaveAttribute('data-row-position', '1');
+  await jump.dragTo(comment, { targetPosition: { x: 8, y: 3 } });
+  await expect(jump).toHaveAttribute('data-row-position', '1');
+  await expect(comment).toHaveAttribute('data-row-position', '2');
+  await expect(arrow).toHaveAttribute('data-target-line', '1');
+  await report.click();
+  await expect(source).toHaveValue(/INPUT\n    JUMP ZERO a\n    COMMENT ready\n/);
+  await report.click();
+  await page.getByTestId('program-undo').click();
+  await expect(comment).toHaveAttribute('data-row-position', '1');
+  await page.getByTestId('program-redo').click();
+  await expect(comment).toHaveAttribute('data-row-position', '2');
+  await jump.getByTestId('instruction-handle').press('ArrowDown');
+  await expect(comment).toHaveAttribute('data-row-position', '1');
+  await expect(arrow).toHaveAttribute('data-target-line', '1');
+});
+
+test('inserts iterate before out and keeps both comments at the jump target', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/?debug=1');
+  await disableSolutionAutoload(page);
+  await page.getByTestId('level-16-discrepancy-log').click();
+  const report = page.getByTestId('control-report-toggle');
+  const source = page.getByTestId('officezero-program-source');
+  await report.click();
+  await source.fill([
+    'b:', 'INPUT', 'STORE 0', 'INPUT', 'STORE 1', 'LOAD 0', 'JUMP ZERO a',
+    'a:', 'COMMENT out', 'LOAD 1', 'OUTPUT', 'JUMP b', 'COMMENT iterate',
+  ].join('\n'));
+  await page.getByTestId('officezero-program-apply').click();
+  await expect(page.getByTestId('officezero-program-source-error')).toHaveCount(0);
+  await report.click();
+  const comments = page.getByTestId('comment-row');
+  await expect(comments).toHaveCount(2);
+  await comments.last().dragTo(comments.first(), { targetPosition: { x: 8, y: 3 } });
+  await expect(page.getByTestId('comment-display')).toHaveText(['iterate', 'out']);
+  await expect(comments.first()).toHaveAttribute('data-row-position', '6');
+  await expect(comments.last()).toHaveAttribute('data-row-position', '7');
+  await expect(page.getByTestId('jump-arrow').first()).toHaveAttribute('data-target-line', '7');
+  await page.getByTestId('program-undo').click();
+  await expect(comments.last()).toHaveAttribute('data-row-position', '10');
+  await page.getByTestId('program-redo').click();
+  await report.click();
+  await expect(source).toHaveValue(/a:\n    COMMENT iterate\n    COMMENT out\n    LOAD 1/);
+});
+
+test('appends commands after a trailing comment and respects explicit drop positions', async ({ page }) => {
+  await openWorkspace(page);
+  const comment = page.getByTestId('comment-row');
+  await page.getByTestId('command-comment').click();
+  await page.getByTestId('comment-dialog-textarea').fill('Start');
+  await page.getByTestId('save-comment').click();
+  await page.getByTestId('command-input').click();
+  await expect(comment).toHaveAttribute('data-row-position', '0');
+  await page.getByTestId('program-undo').click();
+  await expect(page.getByTestId('program-row')).toHaveCount(0);
+  await page.getByTestId('program-redo').click();
+  await page.getByTestId('command-comment').click();
+  await page.getByTestId('comment-dialog-textarea').fill('Ende');
+  await page.getByTestId('save-comment').click();
+  const output = page.getByTestId('command-output');
+  await output.dragTo(comment.last(), { targetPosition: { x: 8, y: 2 } });
+  await expect(comment.last()).toHaveAttribute('data-row-position', '3');
+  await output.dragTo(page.getByTestId('program-drop-end'));
+  await expect(comment.last()).toHaveAttribute('data-row-position', '3');
+  await page.getByTestId('control-report-toggle').click();
+  await expect(page.getByTestId('officezero-program-source')).toHaveValue(/COMMENT Start\n    INPUT\n    OUTPUT\n    COMMENT Ende\n    OUTPUT/);
+});
+
 test('adds draggable comment rows and saves edits explicitly', async ({ page }) => {
   await openWorkspace(page);
   await page.getByTestId('command-input').click();
@@ -88,14 +171,16 @@ test('adds draggable comment rows and saves edits explicitly', async ({ page }) 
   const dialog = page.getByTestId('comment-dialog');
   const comment = page.getByTestId('comment-dialog-textarea');
   const save = page.getByTestId('save-comment');
-  await expect(page.getByTestId('comment-character-count')).toHaveText('0/12');
+  await expect(page.getByTestId('comment-character-count')).toHaveText('0/20');
   await expect(comment).toHaveValue('');
   await expect(save).toBeDisabled();
   await comment.fill('   ');
   await expect(save).toBeDisabled();
   await comment.fill('123456789012345');
-  await expect(comment).toHaveValue('123456789012');
-  await expect(page.getByTestId('comment-character-count')).toHaveText('12/12');
+  await expect(page.getByTestId('comment-character-count')).toHaveText('15/20');
+  await comment.fill('123456789012345678901');
+  await expect(comment).toHaveValue('12345678901234567890');
+  await expect(page.getByTestId('comment-character-count')).toHaveText('20/20');
   await comment.fill('Paket prüfen');
   await save.press('Enter');
   await expect(dialog).toBeHidden();
@@ -131,15 +216,15 @@ test('adds draggable comment rows and saves edits explicitly', async ({ page }) 
   await expect(dialog).toBeHidden();
   await expect(commentRow).toContainText('Paket prüfen');
   await commentRow.getByTestId('comment-display').click();
-  await comment.fill('Edited');
+  await comment.fill('12345678901234567890');
   await save.click();
   await expect(dialog).toBeHidden();
-  await expect(commentRow).toContainText('Edited');
+  await expect(commentRow).toContainText('12345678901234567890');
   await page.reload();
-  await expect(page.getByTestId('comment-row')).toContainText('Edited');
+  await expect(page.getByTestId('comment-row')).toContainText('12345678901234567890');
   await page.getByTestId('comment-row').getByTestId('remove-comment-row').click();
   await expect(page.getByTestId('comment-row')).toHaveCount(0);
   await expect(rows).toHaveCount(2);
   await page.getByTestId('program-undo').click();
-  await expect(page.getByTestId('comment-row')).toContainText('Edited');
+  await expect(page.getByTestId('comment-row')).toContainText('12345678901234567890');
 });

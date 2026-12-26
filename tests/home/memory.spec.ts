@@ -49,6 +49,82 @@ test('edits an indirect address and restores prefilled memory on rewind and rese
   await expect(stage).toHaveAttribute('data-memory-values', initialStock);
 });
 
+test('shows the signed bump at the direct and resolved memory slots', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/?debug=1');
+  await disableSolutionAutoload(page);
+  await page.getByTestId('level-36-stamp-ring').click();
+  await page.getByTestId('control-report-toggle').click();
+  await page.getByTestId('officezero-program-source').fill('BUMP UP 5\nSTORE 0\nBUMP DOWN [0]\nOUTPUT');
+  await page.getByTestId('officezero-program-apply').click();
+  const stage = page.getByTestId('office-stage');
+  const step = page.getByTestId('step-program');
+  await step.click();
+  await expect(stage).toHaveAttribute('data-bump', '+1');
+  await expect(stage).toHaveAttribute('data-worker-target', 'memory-5');
+  await expect(stage).toHaveAttribute('data-held-value', '5');
+  await step.click();
+  await expect(stage).toHaveAttribute('data-worker-target', 'memory-0');
+  await step.click();
+  await expect(stage).toHaveAttribute('data-bump', '-1');
+  await expect(stage).toHaveAttribute('data-worker-target', 'memory-5');
+  await expect(stage).toHaveAttribute('data-held-value', '4');
+  await expect(stage).toHaveAttribute('data-bump', '');
+  await expect(stage).toHaveAttribute('data-memory-values', '{"0":5,"1":"K","2":"M","3":"R","5":4}');
+  await page.getByTestId('previous-step').click();
+  await expect(stage).toHaveAttribute('data-worker-target', 'memory-0');
+  await expect(stage).toHaveAttribute('data-held-value', '5');
+});
+
+test('keeps warehouse columns aligned between the belts on compact screens', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seedProgress(page, '31-carton-audit');
+  await page.goto('/');
+  await page.getByTestId('level-32-warehouse-coordinates').click();
+
+  const stage = page.getByTestId('office-stage');
+  await expect(stage).toHaveAttribute('data-compact', 'true');
+  const positions: { address: number; x: number; y: number }[] =
+    JSON.parse((await stage.getAttribute('data-warehouse-positions'))!);
+  expect(positions).toHaveLength(20);
+  for (const [index, slot] of positions.entries()) {
+    const row = Math.floor(index / 4);
+    const column = index % 4;
+    expect(slot.address).toBe(row * 4 + (row % 2 ? 3 - column : column));
+    expect(slot.x).toBe(positions[column].x);
+    expect(slot.y).toBe(positions[row * 4].y);
+    expect(slot.x - 52).toBeGreaterThan(243);
+    expect(slot.x + 52).toBeLessThan(717);
+    if (column) expect(slot.x - positions[index - 1].x).toBeGreaterThan(104);
+    if (row) expect(slot.y - positions[index - 4].y).toBeGreaterThan(46);
+  }
+});
+
+test('matches the warehouse floor and selectable addresses to the four-column zigzag', async ({ page }) => {
+  await page.goto('/?debug=1');
+  await disableSolutionAutoload(page);
+  await page.getByTestId('level-32-warehouse-coordinates').click();
+  const stage = page.getByTestId('office-stage');
+  const rows = [[0, 1, 2, 3], [7, 6, 5, 4], [8, 9, 10, 11], [15, 14, 13, 12], [16, 17, 18, 19]];
+  await expect(stage).toHaveAttribute('data-warehouse-rows', JSON.stringify(rows));
+  await page.getByTestId('command-load').click();
+  const operand = page.getByTestId('instruction-operand');
+  await operand.click();
+  const picker = page.getByTestId('memory-slot-picker');
+  await expect(picker.getByTestId(/^memory-slot-\d+$/)).toHaveCount(7);
+  for (const [upper, lower] of [[1, 6], [2, 5], [3, 4]]) {
+    const top = (await picker.getByTestId(`memory-slot-${upper}`).boundingBox())!;
+    const bottom = (await picker.getByTestId(`memory-slot-${lower}`).boundingBox())!;
+    expect(bottom.x).toBeCloseTo(top.x, 0);
+    expect(bottom.y).toBeGreaterThan(top.y);
+  }
+  await picker.getByTestId('memory-slot-4').click();
+  await expect(operand).toHaveAttribute('data-address', '4');
+  await page.getByTestId('step-program').click();
+  await expect(stage).toHaveAttribute('data-worker-target', 'memory-4');
+  await expect(stage).toHaveAttribute('data-held-value', '0');
+});
+
 test('shows only the memory slots declared by the current level', async ({ page }) => {
   await seedProgress(page, '01-the-intake-switch', '03-stamp-order');
   await page.goto('/');

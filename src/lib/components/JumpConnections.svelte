@@ -18,6 +18,10 @@
   let width = 0;
   let height = 0;
   let drag: Drag | null = null;
+  let scrollFrame = 0;
+  let scrollHost: Element;
+  let palette: Element | null;
+  let previousTime = 0;
 
   $: edgeById = new Map(edges.map((edge) => [edge.id, edge]));
   $: snap = drag?.moved && drag.target ? edgeById.get(drag.target) : undefined;
@@ -90,14 +94,21 @@
     const observer = new ResizeObserver(measure);
     if (svg.parentElement) observer.observe(svg.parentElement);
     measure();
-    return () => observer.disconnect();
+    return () => {
+      cancel();
+      observer.disconnect();
+    };
   });
-  afterUpdate(measure);
+  afterUpdate(() => {
+    // Scrolling moves the entire SVG while the row offsets stay fixed.
+    if (!drag) measure();
+  });
 
   function locate(event: PointerEvent) {
     const bounds = svg.getBoundingClientRect();
     const x = event.clientX - bounds.left;
-    const y = event.clientY - bounds.top;
+    // Keep the drop marker below the sticky commands when dragging upwards.
+    const y = Math.max(event.clientY, palette?.getBoundingClientRect().bottom ?? 0) - bounds.top;
     if (!edges.length || x < 0 || x > width || y < 0 || y > edges[edges.length - 1].bottom) return { x, y, target: null };
     const closest = edges.reduce((best, edge) => Math.abs(edge.top - y) < Math.abs(best.top - y) ? edge : best);
     return { x, y, target: closest.id };
@@ -109,6 +120,9 @@
     const handle = event.currentTarget;
     if (handle instanceof HTMLElement) handle.focus({ preventScroll: true });
     handle.setPointerCapture(event.pointerId);
+    const panel = svg.closest('.workflow-float');
+    scrollHost = panel && getComputedStyle(panel).overflowY === 'auto' ? panel : document.scrollingElement!;
+    palette = panel?.querySelector('.command-palette') ?? null;
     measure();
     drag = {
       id, pointer: event.pointerId, handle, ...locate(event),
@@ -116,13 +130,48 @@
     };
   }
 
+  function scrollAtEdge(event: PointerEvent, time: number) {
+    scrollFrame = 0;
+    if (!drag?.moved || !edges.length) return;
+    const { clientX, clientY } = event;
+    const bounds = svg.getBoundingClientRect();
+    if (clientX < bounds.left || clientX > bounds.right) return;
+
+    const panel = scrollHost === document.scrollingElement ? null : scrollHost.getBoundingClientRect();
+    const top = Math.max(0, panel?.top ?? 0, palette?.getBoundingClientRect().bottom ?? 0);
+    const bottom = Math.min(window.innerHeight, panel?.bottom ?? window.innerHeight);
+    const margin = Math.min(60, (bottom - top) / 4);
+    if (margin <= 0) return;
+    const direction = clientY > bottom - margin ? 1 : clientY < top + margin ? -1 : 0;
+    if (!direction) return;
+
+    // Keep the first or last target under the pointer when the list ends.
+    const edge = direction > 0 ? edges[edges.length - 1] : edges[0];
+    const distance = (bounds.top + edge.top - Math.max(top, clientY)) * direction;
+    if (distance < 1) return;
+    const inset = direction > 0 ? bottom - clientY : clientY - top;
+    const speed = 900 * (1 - Math.max(0, inset) / margin);
+    const elapsed = Math.min(50, time - previousTime);
+    previousTime = time;
+    const before = scrollHost.scrollTop;
+    scrollHost.scrollTop += direction * Math.min(distance, Math.max(1, speed * elapsed / 1000));
+    if (scrollHost.scrollTop === before) return;
+    drag = { ...drag, ...locate(event) };
+    scrollFrame = requestAnimationFrame(next => scrollAtEdge(event, next));
+  }
+
   function move(event: PointerEvent) {
     if (!drag || drag.pointer !== event.pointerId) return;
     if (!drag.moved && Math.hypot(event.clientX - drag.originX, event.clientY - drag.originY) < 4) return;
     drag = { ...drag, ...locate(event), moved: true };
+    if (scrollFrame) cancelAnimationFrame(scrollFrame);
+    else previousTime = performance.now();
+    scrollFrame = requestAnimationFrame(time => scrollAtEdge(event, time));
   }
 
   function cancel() {
+    cancelAnimationFrame(scrollFrame);
+    scrollFrame = 0;
     if (drag?.handle.hasPointerCapture(drag.pointer)) drag.handle.releasePointerCapture(drag.pointer);
     drag = null;
   }

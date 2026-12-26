@@ -14,6 +14,7 @@
   export let nextLevelLabel: string;
   export let continueLabel: string;
   export let onClose: () => void;
+  export let onUseTestData: () => void;
   export let onContinue: () => void;
 
   let dialog: HTMLDialogElement;
@@ -107,6 +108,9 @@
     {#if failure.hint}<p class="failure-hint" data-testid="failure-hint" data-message-id={failure.hintId}>{failure.hint}</p>{/if}
     <div class="modal-actions">
       <button class="secondary-button" data-testid="close-failure-dialog" on:click={onClose}>{t(language, 'close')}</button>
+      {#if failure.failedTestIndex !== undefined}
+        <button class="primary-button" data-testid="use-test-data" on:click={onUseTestData}>{t(language, 'feedback.useTestData')}</button>
+      {/if}
     </div>
   {/if}
 </dialog>

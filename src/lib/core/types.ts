@@ -116,6 +116,7 @@ export interface LevelDefinition {
   additionalHints?: LocalizedHint[];
   availableOps: OpCode[];
   unlocks: OpCode[];
+  warehouseGrid?: { columns: number; rows: number };
   memorySlots: number[];
   initialMemory?: InitialMemory;
   allowIndirect?: boolean;
@@ -200,7 +201,7 @@ export type SimulationEvent =
   | { type: 'workerMoved'; target: 'input' | 'output' | `memory-${number}` }
   | { type: 'memoryAddressResolved'; source: number; target: number }
   | { type: 'valuePickedUp'; value: Value }
-  | { type: 'valueStored'; address: number; value: Value }
+  | { type: 'valueStored'; address: number; value: Value; delta?: 1 | -1 }
   | { type: 'handsChanged'; value: Value }
   | { type: 'arithmeticPerformed'; operation: 'add' | 'sub' | 'mod'; address: number; left: Value; right: Value; result: Value }
   | { type: 'valueOutput'; value: Value }

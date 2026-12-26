@@ -100,10 +100,12 @@ describe('level feedback', () => {
     const failing = run(program(level.id, ['input', 'output', 'input', 'output']), [0, 0], []);
     const results = Array.from({ length: level.testCases.length }, () => completed);
     results[edgeIndex] = failing;
+    expect(firstFailure('de', level, [failing, ...results.slice(1)])?.failedTestIndex).toBeUndefined();
 
     for (const language of ['de', 'en'] as const) {
       expect(firstFailure(language, level, results)).toMatchObject({
         reasonId: 'feedback.wrong-output',
+        failedTestIndex: edgeIndex,
         scope: 'hidden',
         hintId: 'levels.batch-closeout.emptyBatches',
         hint: expected[language].batchHint,

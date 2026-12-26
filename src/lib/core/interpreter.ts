@@ -215,10 +215,15 @@ export function step(program: Program, state: MachineState): { state: MachineSta
       const current = readMemory(next, address, state.pc);
       if (isSimulationError(current)) return fail(current);
       if (current.kind !== 'number') return fail(error('invalid-value-type', state.pc));
-      const changed = current.value + (instruction.op === 'bumpUp' ? 1 : -1);
+      const delta = instruction.op === 'bumpUp' ? 1 : -1;
+      const changed = current.value + delta;
       next.memory[address] = { kind: 'number', value: changed };
       next.hands = next.memory[address];
-      events.push({ type: 'valueStored', address, value: next.hands }, { type: 'handsChanged', value: next.hands });
+      events.push(
+        { type: 'workerMoved', target: `memory-${address}` },
+        { type: 'valueStored', address, value: next.hands, delta },
+        { type: 'handsChanged', value: next.hands },
+      );
       advance();
       break;
     }

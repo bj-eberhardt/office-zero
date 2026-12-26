@@ -204,17 +204,15 @@ test('feeds the localized greeting into the preview and switches language before
   await expect(page.getByTestId('profile-dialog')).toHaveCount(0);
   await expect(page.getByTestId('program-editor')).toHaveCount(0);
   const stage = welcome.getByTestId('office-stage');
-  await expect(stage).toHaveAttribute('data-input-packages', JSON.stringify([...'WILLKO']));
+  await expect(stage).toHaveAttribute('data-input-packages', JSON.stringify([...'WILLKOMMEN BEI OFFICE ZERO.']));
   await expect(welcome.getByTestId('office-worker')).toHaveCount(0);
   await expect(welcome.getByTestId('welcome-command-output')).toHaveAttribute('data-active', 'true');
   await expect(stage).toHaveAttribute('data-output-count', '1');
-  await expect(stage).toHaveAttribute('data-input-packages', JSON.stringify([...'ILLKOM']));
-  await expect(stage).toHaveAttribute('data-output-packages', '["W"]');
   await page.getByTestId('toggle-language').click();
   await expect(page).toHaveURL('/en/');
   await expect(page.getByTestId('app')).toHaveAttribute('lang', 'en');
-  await expect(stage).toHaveAttribute('data-input-packages', JSON.stringify([...'WELCOM']));
-  await expect(stage).toHaveAttribute('data-output-packages', '[]');
+  await expect(stage).toHaveAttribute('data-input-packages', JSON.stringify([...'WELCOME TO OFFICE ZERO.']));
+  await expect(stage).toHaveAttribute('data-output-count', '0');
   await page.getByTestId('start-game').click();
   await expect(page.getByTestId('profile-language-en')).toBeChecked();
   await expect(page.getByTestId('profile-name')).toBeFocused();
@@ -226,7 +224,7 @@ test('keeps the preview still with reduced motion and fits small screens', async
   const preview = page.getByTestId('welcome-demo');
   await expect(preview.getByTestId('office-canvas')).toBeVisible();
   await expect(preview).toHaveAttribute('data-motion', 'static');
-  await expect(preview.getByTestId('office-stage')).toHaveAttribute('data-input-packages', JSON.stringify([...'WELCOM']));
+  await expect(preview.getByTestId('office-stage')).toHaveAttribute('data-input-packages', JSON.stringify([...'WELCOME TO OFFICE ZERO.']));
   for (const width of [320, 768, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);

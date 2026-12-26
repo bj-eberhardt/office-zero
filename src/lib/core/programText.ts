@@ -16,7 +16,7 @@ function failure(code: ProgramTextErrorCode, line: number, token?: string): Pars
   return { ok: false, error: { code, line, token } };
 }
 
-const commentLimit = 12;
+export const commentLimit = 20;
 
 function readCommand(text: string) {
   const [token, ...operands] = text.split(/\s+/);
@@ -39,7 +39,7 @@ export function parseProgramText(source: string, availableOps: OpCode[], options
   const instructions: Instruction[] = [];
   const labels = new Map<string, number>();
   const jumps: { instruction: Instruction; label: string; line: number }[] = [];
-  const commentsByIndex = new Map<number, string>();
+  const comments: { index: number; text: string }[] = [];
 
   for (let index = 0; index < lines.length; index += 1) {
     const line = index + 1;
@@ -50,8 +50,8 @@ export function parseProgramText(source: string, availableOps: OpCode[], options
     const commentMatch = raw.match(/^COMMENT(?:[ \t]+(.*))?$/i);
     if (commentMatch) {
       const comment = commentMatch[1] ?? '';
-      if (Array.from(comment).length <= commentLimit && !commentsByIndex.has(instructions.length)) {
-        commentsByIndex.set(instructions.length, comment);
+      if (Array.from(comment).length <= commentLimit) {
+        comments.push({ index: instructions.length, text: comment });
       }
       continue;
     }
@@ -94,14 +94,11 @@ export function parseProgramText(source: string, availableOps: OpCode[], options
     instruction.operand = instructions[index].id;
     instruction.jumpLabel = label;
   }
-  const parsedComments: ProgramComment[] = [];
-  for (const [index, text] of commentsByIndex) {
-    parsedComments.push({
-      id: crypto.randomUUID(),
-      text,
-      beforeInstructionId: instructions[index]?.id,
-    });
-  }
+  const parsedComments = comments.map(({ index, text }) => ({
+    id: crypto.randomUUID(),
+    text,
+    beforeInstructionId: instructions[index]?.id,
+  }));
   return { ok: true, instructions: withJumpLabels(instructions), comments: parsedComments };
 }
 
@@ -118,23 +115,23 @@ export function serializeProgramText(instructions: Instruction[], comments: Prog
   }
 
   const lines = [HEADER, ''];
-  const commentsByIndex = new Map<number, ProgramComment>();
+  const commentsByIndex = new Map<number, string[]>();
   for (const comment of comments) {
     const target = comment.beforeInstructionId === undefined
       ? instructions.length
       : instructions.findIndex(({ id }) => id === comment.beforeInstructionId);
     const index = target < 0 ? instructions.length : target;
-    commentsByIndex.set(index, comment);
+    const group = commentsByIndex.get(index) ?? [];
+    group.push(`${INDENT}COMMENT ${Array.from(comment.text).slice(0, commentLimit).join('')}`);
+    commentsByIndex.set(index, group);
   }
   for (const [index, instruction] of labelled.entries()) {
     for (const label of targets.get(index) ?? []) lines.push(`${label}:`);
-    const comment = commentsByIndex.get(index);
-    if (comment) lines.push(`${INDENT}COMMENT ${Array.from(comment.text).slice(0, commentLimit).join('')}`);
+    lines.push(...(commentsByIndex.get(index) ?? []));
     const operand = isJump(instruction.op) ? instruction.jumpLabel : instruction.operand;
     const text = typeof operand === 'object' ? formatMemoryOperand(operand) : operand;
     lines.push(`${INDENT}${commandLabels[instruction.op]}${text === undefined ? '' : ` ${text}`}`);
   }
-  const finalComment = commentsByIndex.get(instructions.length);
-  if (finalComment) lines.push(`${INDENT}COMMENT ${Array.from(finalComment.text).slice(0, commentLimit).join('')}`);
+  lines.push(...(commentsByIndex.get(instructions.length) ?? []));
   return `${lines.join('\n')}\n`;
 }

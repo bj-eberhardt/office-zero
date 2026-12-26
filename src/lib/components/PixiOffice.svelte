@@ -15,7 +15,6 @@
 
   export let level: LevelDefinition;
   export let mode: 'game' | 'preview' = 'game';
-  export let previewText = '';
   export let compact = false;
   export let onPreviewCommand: (command: 'input' | 'output' | null) => void = () => {};
   export let events: SimulationEvent[] = [];
@@ -36,7 +35,8 @@
   export let snapshot: Snapshot | null = null;
   export let rewindFrom: (Snapshot & { events: SimulationEvent[] }) | null = null;
 
-  const WORLD_WIDTH = compact ? 760 : 1200;
+  const compactWidth = level.warehouseGrid ? 960 : 760;
+  const WORLD_WIDTH = compact ? compactWidth : 1200;
   const WORLD_HEIGHT = 580;
   const INPUT_X = compact ? 116 : 138;
   const OUTPUT_X = WORLD_WIDTH - INPUT_X;
@@ -67,9 +67,16 @@
     { address: 4, x: 600, y: 335 },
     { address: 5, x: 780, y: 335 }
   ];
+  import { warehouseRows } from '#lib/content/warehouseGrid';
   $: denseMemory = level.memorySlots.length > SLOT_POSITIONS.length;
   $: pneumaticPost = level.environment === 'accounting';
-  $: memorySlots = level.memorySlots.map((address, index) => ({
+  $: warehouse = level.warehouseGrid ? warehouseRows(level.warehouseGrid) : [];
+  $: memorySlots = warehouse.length ? warehouse.flatMap((row, index) =>
+    row.map((address, column) => ({
+      address,
+      x: WORLD_WIDTH / 2 + (column - (row.length - 1) / 2) * (compact ? 114 : 146),
+      y: 162 + index * 63,
+    }))) : level.memorySlots.map((address, index) => ({
     ...(denseMemory ? { x: 352 + index % 5 * 124, y: 158 + Math.floor(index / 5) * 55 } : SLOT_POSITIONS[index]),
     address,
   }));
@@ -96,6 +103,7 @@
   let calculationPackages: Container | null = null;
   let calculation: [PackageValue, '+' | '−' | '%', PackageValue] | null = null;
   let calculationAnnouncement = '';
+  let bumpSign = '';
   let inputCursor = 0;
   let outputCursor = 0;
   let exitingOutputIndex: number | null = null;
@@ -171,7 +179,14 @@
   }
 
   function drawMemorySlot(address: number, x: number, y: number) {
-    const height = denseMemory ? 46 : 60;
+    if (warehouse.length && !level.memorySlots.includes(address)) {
+      world.addChild(new Graphics().roundRect(x - 52, y - 23, 104, 46, 8).stroke({ color: 0x829895, width: 1 }));
+      const number = textItem(String(address), x, y, { fill: 0xb9cacc, fontSize: 23, fontFamily: 'monospace' });
+      number.anchor.set(0.5);
+      world.addChild(number);
+      return;
+    }
+    const height = denseMemory || warehouse.length ? 46 : 60;
     const slot = new Graphics().roundRect(x - 52, y - height / 2, 104, height, 8).fill(0x172326).stroke({ color: 0x8b9b97, width: 2 });
     world.addChild(slot);
     world.addChild(textItem(String(address), x - 45, y - height / 2 + 5, { fill: 0xb9cacc, fontSize: 15, fontFamily: 'monospace' }));
@@ -232,7 +247,10 @@
     });
     if (!current.memorySlots.length) return summary;
     const slots = current.memorySlots.map((slot) => `${slot}: ${memory[slot] ?? t(language, 'emptyMemorySlot')}`);
-    return `${summary} ${t(language, 'officeMemorySummary', { memory: slots.join(', ') })}`;
+    const layout = current.warehouseGrid ? t(language, 'warehouseLayout', {
+      rows: warehouseRows(current.warehouseGrid).map(row => row.join(', ')).join(' / '),
+    }) : '';
+    return `${summary} ${layout} ${t(language, 'officeMemorySummary', { memory: slots.join(', ') })}`;
   }
 
   function initializeState(inputValues: PackageValue[]) {
@@ -279,9 +297,7 @@
     inputPackages.forEach((item) => {
       if (!item.destroyed) item.destroy({ children: true });
     });
-    const values = mode === 'preview'
-      ? Array.from({ length: MAX_VISIBLE }, (_, index) => previewCharacter(index))
-      : visibleInputValues();
+    const values = visibleInputValues();
     inputPackages = values.map(drawInputPackage);
     if (worker) worker.position.set(WORKER_HOME.x, WORKER_HOME.y);
     initializeState(values);
@@ -292,19 +308,6 @@
     item.visible = index < MAX_VISIBLE;
     world.addChildAt(item, world.getChildIndex(worker));
     return item;
-  }
-
-  function previewCharacter(index: number) {
-    return previewText.charAt(index % previewText.length);
-  }
-
-  function refillPreviewBelt() {
-    const index = inputCursor + MAX_VISIBLE;
-    const value = previewCharacter(index);
-    inputPackages.shift();
-    inputPackages.push(drawInputPackage(value, MAX_VISIBLE));
-    sceneState.inputPackages.shift();
-    sceneState.inputPackages.push({ id: `input-${index}`, value, lane: 'input', index, status: 'queued' });
   }
 
   function drawMemoryPackage(address: number, value: PackageValue, origin = targetPosition(`memory-${address}`)) {
@@ -441,8 +444,7 @@
   }
 
   async function pickUpInput(value: PackageValue) {
-    // The preview keeps a rolling window. Game levels retain the full input for rewind.
-    const packageNode = inputPackages[mode === 'preview' ? 0 : inputCursor];
+    const packageNode = inputPackages[inputCursor];
     if (!packageNode) return;
     activeBelt = 'input';
     await tween(packageNode, { ...transferPoint('input'), duration: .14, ease: 'power1.in' });
@@ -452,11 +454,10 @@
     packageNode.position.set(0, HELD_Y);
     heldPackage?.destroy({ children: true });
     heldPackage = packageNode;
-    if (mode === 'preview') refillPreviewBelt();
     inputCursor += 1;
     sceneState.inputConsumed = inputCursor;
     sceneState.heldValue = value;
-    const remaining = mode === 'preview' ? inputPackages : inputPackages.slice(inputCursor, inputCursor + MAX_VISIBLE);
+    const remaining = inputPackages.slice(inputCursor, inputCursor + MAX_VISIBLE);
     remaining.forEach((item) => { item.visible = true; });
     await Promise.all(remaining.map((item, index) => tween(item, { y: INPUT_BOTTOM - index * PACKAGE_GAP, duration: 0.18, ease: 'power1.inOut' })));
     activeBelt = null;
@@ -473,6 +474,24 @@
     calculationPackages?.destroy({ children: true });
     calculationPackages = null;
     calculation = null;
+    bumpSign = '';
+  }
+
+  async function animateBump(address: number, delta: 1 | -1, result: PackageValue) {
+    const sign = delta === 1 ? '+1' : '-1';
+    calculationAnnouncement = `${visibleMemory[address]} ${sign} = ${result}`;
+    if (prefersReducedMotion()) return;
+
+    const badge = packageBox(sign, 0, HELD_Y, 'operator');
+    worker.addChild(badge);
+    calculationPackages = badge;
+    bumpSign = sign;
+    if (heldPackage) heldPackage.visible = false;
+    try {
+      await tween(badge, { y: HELD_Y - 14, duration: .45, ease: 'power1.out' });
+    } finally {
+      if (calculationPackages === badge) clearCalculation();
+    }
   }
 
   async function animateCalculation(event: Extract<SimulationEvent, { type: 'arithmeticPerformed' }>) {
@@ -539,10 +558,7 @@
       }
       return tween(item, { y: item.y - PACKAGE_GAP, duration: OUTPUT_SHIFT_SECONDS, ease: 'none' });
     }));
-    if (full) {
-      outputPackages.shift()?.destroy({ children: true });
-      if (mode === 'preview') sceneState.outputPackages.shift();
-    }
+    if (full) outputPackages.shift()?.destroy({ children: true });
     exitingOutputIndex = null;
     activeBelt = null;
   }
@@ -550,7 +566,7 @@
   async function outputValue(value: PackageValue) {
     await advanceOutputBelt();
     outputPhase = 'deposit';
-    const expected = mode === 'preview' ? previewCharacter(outputCursor) : sceneState.expectedOutput[outputCursor];
+    const expected = sceneState.expectedOutput[outputCursor];
     const correct = value === expected;
     const variant = correct ? 'correct' : 'wrong';
     if (heldPackage) {
@@ -619,6 +635,7 @@
       return;
     }
     if (event.type === 'valueStored') {
+      if (event.delta !== undefined) await animateBump(event.address, event.delta, event.value.value);
       await storeValue(event.address, event.value.value);
       return;
     }
@@ -662,17 +679,23 @@
   }
 
   async function previewPackages() {
+    const input = visibleInputValues();
+    if (!input.length) return;
     try {
       while (!disposed && !prefersReducedMotion()) {
-        const value = sceneState.inputPackages[0].value;
-        onPreviewCommand('input');
-        await moveWorker('input');
-        await pickUpInput(value);
-        await pause(450);
-        onPreviewCommand('output');
-        await moveWorker('output');
-        await outputValue(value);
-        await pause(650);
+        for (const value of input) {
+          onPreviewCommand('input');
+          await moveWorker('input');
+          await pickUpInput(value);
+          await pause(450);
+          onPreviewCommand('output');
+          await moveWorker('output');
+          await outputValue(value);
+          await pause(650);
+        }
+        onPreviewCommand(null);
+        await tween(worker, { ...WORKER_HOME, duration: .45, ease: 'power2.inOut' });
+        resetVisualState();
       }
     } catch (error) {
       if (error !== cancelledPlayback) throw error;
@@ -827,11 +850,13 @@
   style:aspect-ratio={`${WORLD_WIDTH} / ${WORLD_HEIGHT}`}
   style:--belt-width={`${BELT_WIDTH / WORLD_WIDTH * 100}%`}
   data-testid="office-stage"
+  data-compact={compact}
+  data-warehouse-positions={warehouse.length ? JSON.stringify(memorySlots) : undefined}
+  data-warehouse-rows={warehouse.length ? JSON.stringify(warehouse) : undefined}
   data-walkthrough-anchor="office"
   data-transport={pneumaticPost ? 'pneumatic-post' : 'conveyor'}
   data-animation-speed={playbackSpeed}
-  data-input-packages={JSON.stringify(mode === 'preview' ? sceneState?.inputPackages.map(item => item.value) : visibleInputValues(level))}
-  data-output-packages={mode === 'preview' ? JSON.stringify(sceneState?.outputPackages.map(item => item.value)) : undefined}
+  data-input-packages={JSON.stringify(visibleInputValues(level))}
   data-memory-slots={JSON.stringify(level.memorySlots)}
   data-memory-values={JSON.stringify(visibleMemory)}
   data-output-count={outputCursor}
@@ -839,6 +864,8 @@
   data-output-phase={outputPhase}
   data-calculation={calculation ? JSON.stringify(calculation) : ''}
   data-held-value={JSON.stringify(sceneState?.heldValue ?? null)}
+  data-worker-target={currentTarget ?? ''}
+  data-bump={bumpSign}
 >
   {#if !pneumaticPost}
     <ConveyorBelt

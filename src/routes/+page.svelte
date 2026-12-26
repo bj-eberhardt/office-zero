@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { MediaQuery } from 'svelte/reactivity';
   import { onMount, tick } from 'svelte';
   import { asset, resolve } from '$app/paths';
   import { pushState, replaceState } from '$app/navigation';
@@ -30,7 +31,7 @@
   import Walkthrough, { type WalkthroughStep } from '#lib/components/Walkthrough.svelte';
   import { campaignChapters, chapterFor } from '#lib/content/campaign';
   import { isCampaignLevelUnlocked, levels, levelText } from '#lib/content/levels';
-  import { resolveLevel } from '#lib/content/rounds';
+  import { resolveLevel, withVisibleTest } from '#lib/content/rounds';
   import { firstFailure } from '#lib/content/runFeedback';
   import { getWalkthroughInstruction } from '#lib/content/walkthroughExercise';
   import { createInitialState, evaluate, step } from '#lib/core/interpreter';
@@ -106,6 +107,7 @@
   let walkthroughHelp: HTMLButtonElement;
   let workspace: HTMLDivElement;
   let roundSeed = 0;
+  let practiceRound: ReturnType<typeof resolveLevel> | null = null;
   let session: CampaignSession | null = null;
   let activeProfile: ProfileSummary | null = null;
   let profiles: ProfileListEntry[] = [];
@@ -137,7 +139,9 @@
   let workflowDrag: { pointerId: number; pointerX: number; pointerY: number; panelX: number; panelY: number } | null = null;
 
   $: levelConfig = levels[selectedLevelIndex];
-  $: level = resolveLevel(levelConfig, roundSeed);
+  const narrowScreen = new MediaQuery('(max-width: 760px)');
+  $: compactOffice = Boolean(level.warehouseGrid && narrowScreen.current);
+  $: level = practiceRound ?? resolveLevel(levelConfig, roundSeed);
   $: walkthroughInstruction = getWalkthroughInstruction(level);
   $: walkthroughCommand = walkthroughInstruction?.op;
   $: displayLevel = levelText(level, language);
@@ -301,6 +305,7 @@
     seenScenes = [];
     selectedLevelIndex = 0;
     roundSeed = 0;
+    practiceRound = null;
     program = createProgram(levels[0].id);
     storyWindow = null;
     showAssignmentIntro = false;
@@ -523,15 +528,25 @@
     return crypto.getRandomValues(new Uint32Array(1))[0];
   }
 
+  function useTestData() {
+    const index = failure?.failedTestIndex;
+    if (index === undefined) return;
+    practiceRound = withVisibleTest(level, index);
+    resetRun();
+    void restorePlaybackFocus();
+  }
+
   function newPackages() {
     if (!levelConfig.testPlan) return;
     const previous = level.testCases[0].input;
     let seed = randomSeed();
     for (let attempt = 0; attempt < 20; attempt++) {
-      if (resolveLevel(levelConfig, seed).testCases[0].input.some((value, index) => value !== previous[index])) break;
+      const input = resolveLevel(levelConfig, seed).testCases[0].input;
+      if (input.length !== previous.length || input.some((value, index) => value !== previous[index])) break;
       seed = randomSeed();
     }
     resetRun();
+    practiceRound = null;
     roundSeed = seed;
   }
 
@@ -580,6 +595,7 @@
     const levelId = levels[index].id;
     showAssignmentIntro = introduceCommands && ((debugBuild && debugTools !== null) || !Object.hasOwn(progress, levelId));
     introducedCommands = showAssignmentIntro ? levels[index].unlocks : [];
+    practiceRound = null;
     roundSeed = levels[index].testPlan ? randomSeed() : 0;
     const initial = createProgram(levelId);
     const instructions = debugBuild ? debugTools?.getInitialInstructions(levels[index]) : undefined;
@@ -1033,7 +1049,7 @@
           <span class="status-pill">
             <span class="status-dot" aria-hidden="true"></span>
             <span class="header-level-name" data-testid="header-level-name" title={displayLevel.title}>
-              {String(level.order).padStart(2, '0')} · {displayLevel.title}
+              {String(level.order).padStart(2, '0')} Â· {displayLevel.title}
             </span>
           </span>
           {#if activeProfile}
@@ -1192,7 +1208,7 @@
                 savedProgress && t(language, 'progress.assignmentComplete'),
                 speedStar && t(language, 'progress.speedGoalMet'),
                 sizeStar && t(language, 'progress.sizeGoalMet'),
-              ].filter(Boolean).join(' · ')}
+              ].filter(Boolean).join(' Â· ')}
               <button class:current-level={index === selectedLevelIndex} class="level-node" data-testid={`level-${candidate.id}`} data-order={candidate.order}
                 aria-label={label} title={label} aria-current={index === selectedLevelIndex ? 'step' : undefined}
                 disabled={!unlockedLevels[index]} on:click={() => chooseLevel(index)}>
@@ -1260,7 +1276,7 @@
                   <div>
                     <dt>{t(language, 'progress.commands')}</dt>
                     <dd data-testid="saved-size-goal">
-                      <span class="progress-ratio" data-testid="best-size">{currentProgress?.bestSize ?? '—'}/{level.challenge.size}</span>
+                      <span class="progress-ratio" data-testid="best-size">{currentProgress?.bestSize ?? 'â€”'}/{level.challenge.size}</span>
                       <GoalStatus {language} passed={currentProgress?.sizePassed ?? false} />
                     </dd>
                   </div>
@@ -1273,7 +1289,7 @@
                     </dt>
                     <dd data-testid="saved-speed-goal">
                       <span class="progress-ratio" data-testid="best-speed" data-steps={currentProgress?.bestSpeed} data-target={level.challenge.speed}>
-                        {t(language, 'speedTestScore', { steps: currentProgress?.bestSpeed ?? '—', limit: level.challenge.speed })}
+                        {t(language, 'speedTestScore', { steps: currentProgress?.bestSpeed ?? 'â€”', limit: level.challenge.speed })}
                       </span>
                       <GoalStatus {language} passed={currentProgress?.speedPassed ?? false} />
                     </dd>
@@ -1302,8 +1318,9 @@
       </div>
 
       <div class="scene-card" data-testid="scene-card" class:arrival={arrival && !reducedMotion} style:--chapter-accent={chapter.accent}>
-        {#key `${activeProfile?.id ?? 'preview'}-${level.id}-${roundSeed}`}
+        {#key `${activeProfile?.id ?? 'preview'}-${level.id}-${roundSeed}-${compactOffice}`}
           <OfficeScene
+            compact={compactOffice}
             {level} {events} {reducedMotion} {language} {running} paused={paused || (profilesOpen && (running || stepping))} {playbackId} {snapshot} {rewindFrom}
             playbackSpeed={stepping ? 1 : playbackSpeed}
             showWorkerHint={workerHintEligible}
@@ -1324,9 +1341,9 @@
               onPlaybackAction={handlePlaybackAction}
               onSpeedChange={changePlaybackSpeed}
             />
-            <button class="secondary-button" data-testid="previous-step" on:click={stepBack} disabled={position === 0 || stepping}>|◂ {t(language, 'previousStep')}</button>
-            <button class="secondary-button" data-testid="step-program" data-walkthrough-anchor="step" bind:this={stepButton} on:click={stepProgram} disabled={!canStep}>▸| {t(language, 'step')}</button>
-            <button class="secondary-button" data-testid="reset-program" on:click={resetRun}>↺ {t(language, 'reset')}</button>
+            <button class="secondary-button" data-testid="previous-step" on:click={stepBack} disabled={position === 0 || stepping}>|â—‚ {t(language, 'previousStep')}</button>
+            <button class="secondary-button" data-testid="step-program" data-walkthrough-anchor="step" bind:this={stepButton} on:click={stepProgram} disabled={!canStep}>â–¸| {t(language, 'step')}</button>
+            <button class="secondary-button" data-testid="reset-program" on:click={resetRun}>â†º {t(language, 'reset')}</button>
             {#if levelConfig.testPlan}
               <button class="secondary-button" data-testid="new-packages" on:click={newPackages} disabled={walkthroughPractice !== null}>{t(language, 'newPackages')}</button>
             {/if}
@@ -1371,7 +1388,7 @@
           style:left={workflowPosition ? `${workflowPosition.x}px` : undefined}
           style:top={workflowPosition ? `${workflowPosition.y}px` : undefined}
         >
-          <ProgramEditor program={activeProgram} availableOps={level.availableOps} memorySlots={level.memorySlots} allowIndirect={level.allowIndirect} {activeInstructionId} onChange={updateProgram} onDialogDismiss={showResultWhenReady} onWorkflowPointerDown={startWorkflowDrag} onWorkflowPointerMove={moveWorkflowPanel} onWorkflowPointerUp={stopWorkflowDrag} onWorkflowKeyDown={nudgeWorkflowPanel} {language} {reducedMotion} walkthroughActive={walkthroughStep !== null}
+          <ProgramEditor program={activeProgram} availableOps={level.availableOps} memorySlots={level.memorySlots} warehouseGrid={level.warehouseGrid} allowIndirect={level.allowIndirect} {activeInstructionId} onChange={updateProgram} onDialogDismiss={showResultWhenReady} onWorkflowPointerDown={startWorkflowDrag} onWorkflowPointerMove={moveWorkflowPanel} onWorkflowPointerUp={stopWorkflowDrag} onWorkflowKeyDown={nudgeWorkflowPanel} {language} {reducedMotion} walkthroughActive={walkthroughStep !== null}
             practiceInstruction={walkthroughStep === 'insert' || walkthroughStep === 'execute' ? walkthroughInstruction : undefined} />
         </div>
         <ControlReport program={activeProgram} {level} {result} {failure} {language} onApply={applySource} />
@@ -1434,13 +1451,14 @@
     {level}
     {language}
     nextLevelPreview={selectedLevelIndex < levels.length - 1
-      ? { id: levels[selectedLevelIndex + 1].id, title: `${String(selectedLevelIndex + 2).padStart(2, '0')} · ${levelText(levels[selectedLevelIndex + 1], language).title}` }
+      ? { id: levels[selectedLevelIndex + 1].id, title: `${String(selectedLevelIndex + 2).padStart(2, '0')} Â· ${levelText(levels[selectedLevelIndex + 1], language).title}` }
       : null}
     nextLevelLabel={t(language, debugBuild && debugTools ? 'nextLevel' : 'nextUnlocked')}
     continueLabel={t(language, selectedLevelIndex === levels.length - 1
       ? 'storyEndScene'
       : seenScenes.includes(level.id) ? 'nextLevel' : 'storyAfterResult')}
     onClose={closeResultModal}
+    onUseTestData={useTestData}
     onContinue={goToNextLevel}
   />
 {/if}

@@ -40,6 +40,7 @@
     "bumpUp"
   ],
   "unlocks": [],
+  "warehouseGrid": { "columns": 4, "rows": 5 },
   "memorySlots": [
     0,
     1,

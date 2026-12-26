@@ -3,7 +3,7 @@ import { parseProgramText } from '#lib/core/programText';
 import { evaluate } from '#lib/core/interpreter';
 import type { OpCode, Program } from '#lib/core/types';
 import { levels } from './levels';
-import { resolveLevel } from './rounds';
+import { resolveLevel, withVisibleTest } from './rounds';
 
 function program(levelId: string, ops: OpCode[]): Program {
   return {
@@ -13,6 +13,25 @@ function program(levelId: string, ops: OpCode[]): Program {
 }
 
 describe('seeded package rounds', () => {
+  it('keeps the previous input and benchmark scores when practicing an additional test', () => {
+    const level = resolveLevel(levels[1], 123);
+    const [original, additional] = level.testCases;
+    const practice = withVisibleTest(level, 1);
+    expect(practice.testCases[0]).toEqual({ ...additional, hidden: false });
+    expect(practice.testCases[1]).toEqual({ ...original, hidden: true });
+    expect(practice.testCases.slice(2)).toEqual(level.testCases.slice(2));
+    expect(original.hidden).toBe(false);
+    expect(additional.hidden).toBe(true);
+
+    const unrolled = program(level.id, ['input', 'output', 'input', 'output', 'input', 'output']);
+    const before = evaluate(unrolled, level);
+    const after = evaluate(unrolled, practice);
+    expect(after.runs[0]).toEqual(before.runs[1]);
+    expect(after.runs[1]).toEqual(before.runs[0]);
+    expect(after.passedCases).toBe(before.passedCases);
+    expect(after.speed).toBe(before.speed);
+  });
+
   it('keeps the adjustment entry speed score fixed when the visible workload takes different branches', () => {
     const config = levels.find(({ id }) => id === '11-adjustment-entries');
     if (!config) throw new Error('Missing adjustment entries level');
@@ -189,11 +208,15 @@ describe('seeded package rounds', () => {
     const second = resolveLevel(config, 456).testCases;
     expect(second[0].input).not.toEqual(first[0].input);
     for (const cases of [first, second]) {
-      expect(cases.map(({ input }) => input.length)).toEqual([7, 4, 5, 9, 12, 4, 7, 9]);
+      expect(cases).toContainEqual({
+        input: [0, 0, 0, 0], expectedOutput: [0, 0, 0, 0, 0, 0, 0, 0], hidden: true, benchmark: false,
+      });
+      expect(cases.map(({ input }) => input.length)).toEqual([7, 4, 5, 9, 12, 4, 4, 7, 9]);
       for (const { input, expectedOutput } of cases) {
         expect(input.at(-1)).toBe(0);
-        expect(input.filter((value) => value === 0)).toHaveLength(3);
-        expect(expectedOutput).toHaveLength(6);
+        const batches = input.every(value => value === 0) ? 4 : 3;
+        expect(input.filter((value) => value === 0)).toHaveLength(batches);
+        expect(expectedOutput).toHaveLength(2 * batches);
       }
     }
   });

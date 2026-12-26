@@ -7,7 +7,7 @@
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import { flip } from 'svelte/animate';
   import { onDestroy, tick } from 'svelte';
-  import { serializeProgramText } from '#lib/core/programText';
+  import { commentLimit, serializeProgramText } from '#lib/core/programText';
   import { formatMemoryOperand, needsMemoryOperand } from '#lib/core/types';
   import type { Instruction, Language, MemoryOperand, OpCode, Program, ProgramComment, ProgramSnapshot } from '#lib/core/types';
   import { isJump, jumpTargetIndex, withJumpLabels } from '#lib/core/jumpTargets';
@@ -21,6 +21,7 @@
 
   export let program: Program;
   export let availableOps: OpCode[] = [];
+  export let warehouseGrid: import('#lib/core/types').LevelDefinition['warehouseGrid'] = undefined;
   export let memorySlots: number[] = [];
   export let allowIndirect = false;
   export let activeInstructionId: string | null = null;
@@ -48,7 +49,7 @@
   $: if (walkthroughActive) workflowMinimized = false;
   let copyStatus: 'copying' | 'programCopied' | 'programCopyFailed' | null = null;
   let copyFeedbackTimer: ReturnType<typeof setTimeout>;
-  let commentEditor: { comment: ProgramComment; isNew: boolean; trigger: HTMLButtonElement } | null = null;
+  let commentEditor: { comment: ProgramComment; slot?: number; trigger: HTMLButtonElement } | null = null;
   let commentDraft = '';
   let commentDialog: HTMLDialogElement;
   let commentTextarea: HTMLTextAreaElement;
@@ -134,27 +135,37 @@
     return result;
   }
 
-  function add(op: OpCode, index = program.instructions.length) {
+  function orderedLines() {
+    const instructions = currentOrder();
+    return baseRows.map(row => row.kind === 'comment' ? row.comment : instructions[row.instructionIndex]);
+  }
+
+  // Consecutive comments share the next instruction as their anchor, in display order.
+  function commentsFromLines(lines: (Instruction | ProgramComment)[]) {
+    const comments: ProgramComment[] = [];
+    let beforeInstructionId: string | undefined;
+    for (let index = lines.length - 1; index >= 0; index--) {
+      const line = lines[index];
+      if ('op' in line) beforeInstructionId = line.id;
+      else comments.push({ ...line, beforeInstructionId });
+    }
+    return comments.reverse();
+  }
+
+  function add(op: OpCode, slot = baseRows.length) {
     if (!availableOps.includes(op)) return;
-    const next = currentOrder();
+    const lines = orderedLines();
     const instruction: Instruction = { id: crypto.randomUUID(), op, operand: defaultOperand(op) };
-    next.splice(index, 0, instruction);
+    lines.splice(slot, 0, instruction);
+    const next = lines.filter((line): line is Instruction => 'op' in line);
     if (isJump(op)) instruction.operand = next[0].id;
-    commit(next);
+    commit(next, commentsFromLines(lines));
   }
 
   function remove(index: number) {
     const next = currentOrder();
     const [removed] = next.splice(index, 1);
-    const comments = programComments.filter(({ beforeInstructionId }) => beforeInstructionId !== removed.id);
-    for (const comment of programComments.filter(({ beforeInstructionId }) => beforeInstructionId === removed.id)) {
-      const preferredAnchor = next[index]?.id;
-      const beforeInstructionId = comments.some(({ beforeInstructionId: anchor }) => anchor === preferredAnchor)
-        ? firstFreeAnchor(comments, next)
-        : preferredAnchor;
-      comments.push({ ...comment, beforeInstructionId });
-    }
-    commit(next, comments);
+    commit(next, commentsFromLines(orderedLines().filter(line => line.id !== removed.id)));
   }
 
   function clearProgram() {
@@ -185,10 +196,10 @@
     commit(labelledInstructions.map((item) => item.id === id ? { ...item, operand } : item));
   }
 
-  async function openComment(comment: ProgramComment, trigger: HTMLButtonElement, isNew = false) {
-    const editor = { comment, trigger, isNew };
+  async function openComment(comment: ProgramComment, trigger: HTMLButtonElement, slot?: number) {
+    const editor = { comment, trigger, slot };
     commentEditor = editor;
-    commentDraft = Array.from(comment.text).slice(0, 12).join('');
+    commentDraft = Array.from(comment.text).slice(0, commentLimit).join('');
     await tick();
     if (commentEditor !== editor || !commentDialog?.isConnected || commentDialog.open) return;
     commentDialog.showModal();
@@ -204,7 +215,7 @@
     if (!editorHeading?.isConnected || commentEditor) return;
 
     const savedComment = list.querySelector<HTMLButtonElement>(`[data-comment-id="${CSS.escape(comment.id)}"] .comment-display`);
-    const target = [trigger, addCommentButton, savedComment].find((button) =>
+    const target = [savedComment, trigger, addCommentButton].find((button) =>
       button?.isConnected && !button.disabled && !button.closest('[inert]') && button.getClientRects().length > 0);
     (target ?? editorHeading).focus();
     onDialogDismiss?.();
@@ -216,9 +227,11 @@
 
   function saveComment() {
     if (!commentEditor || !commentDraft.trim()) return;
-    const { comment, isNew } = commentEditor;
-    if (isNew) {
-      commitComments([...programComments, { ...comment, text: commentDraft }]);
+    const { comment, slot } = commentEditor;
+    if (slot !== undefined) {
+      const lines = orderedLines();
+      lines.splice(slot, 0, { ...comment, text: commentDraft });
+      commitComments(commentsFromLines(lines));
     } else if (comment.text !== commentDraft) {
       commitComments(programComments.map((entry) => entry.id === comment.id ? { ...entry, text: commentDraft } : entry));
     }
@@ -226,7 +239,7 @@
   }
 
   function removeComment() {
-    if (!commentEditor || commentEditor.isNew) return;
+    if (!commentEditor || commentEditor.slot !== undefined) return;
     const commentId = commentEditor.comment.id;
     commitComments(programComments.filter(({ id }) => id !== commentId));
     void dismissComment();
@@ -237,26 +250,8 @@
     commit(labelledInstructions, programComments.filter((comment) => comment.id !== id));
   }
 
-  function firstFreeAnchor(comments: ProgramComment[], instructions: Instruction[]) {
-    const anchors = [undefined, ...instructions.map(({ id }) => id)];
-    return anchors.find((anchor) => !comments.some(({ beforeInstructionId }) => beforeInstructionId === anchor));
-  }
-
-  function hasFreeCommentPosition(comments: ProgramComment[], instructions: Instruction[]) {
-    return comments.length < instructions.length + 1;
-  }
-
-  function addComment() {
-    addCommentAt(firstFreeAnchor(programComments, currentOrder()));
-  }
-
-  function addCommentAt(beforeInstructionId: string | undefined) {
-    if (!hasFreeCommentPosition(programComments, program.instructions)) return;
-    if (programComments.some(({ beforeInstructionId: anchor }) => anchor === beforeInstructionId)) {
-      beforeInstructionId = firstFreeAnchor(programComments, currentOrder());
-    }
-    const comment: ProgramComment = { id: crypto.randomUUID(), text: '', beforeInstructionId };
-    void openComment(comment, addCommentButton, true);
+  function addComment(slot = baseRows.length) {
+    void openComment({ id: crypto.randomUUID(), text: '' }, addCommentButton, slot);
   }
 
   function undo() {
@@ -271,36 +266,14 @@
     applyEdit(next.instructions, next.comments, [...undoStack, snapshot()], redoStack.slice(0, -1));
   }
 
-  function move(id: string, slot: number) {
-    const source = program.instructions.findIndex((instruction) => instruction.id === id);
-    const destination = slot > source ? slot - 1 : slot;
-    if (source < 0 || source === destination) return;
-    const next = currentOrder();
-    const [instruction] = next.splice(source, 1);
-    next.splice(destination, 0, instruction);
-    commit(next);
-  }
-
-  function moveComment(id: string, slot: number) {
-    const comment = programComments.find((entry) => entry.id === id);
-    if (!comment) return;
-    const source = baseRows.findIndex(({ key }) => key === id);
-    const remainingRows = baseRows.filter(({ key }) => key !== id);
-    const destination = Math.max(0, Math.min(remainingRows.length, slot > source ? slot - 1 : slot));
-    const target = remainingRows[destination];
-    const anchor = target?.kind === 'instruction'
-      ? target.key
-      : target?.kind === 'comment'
-        ? target.comment.beforeInstructionId
-        : undefined;
-    const occupiedComment = programComments.find((entry) => entry.id !== id && entry.beforeInstructionId === anchor);
-    if (!occupiedComment && anchor === comment.beforeInstructionId) return;
-    const comments = programComments.map((entry) => {
-      if (entry.id === id) return { ...entry, beforeInstructionId: anchor };
-      if (occupiedComment && entry.id === occupiedComment.id) return { ...entry, beforeInstructionId: comment.beforeInstructionId };
-      return entry;
-    });
-    commit(labelledInstructions, comments);
+  function moveLine(source: number, slot: number) {
+    if (source < 0 || slot < 0 || slot > baseRows.length || slot === source || slot === source + 1) return;
+    const lines = orderedLines();
+    const [line] = lines.splice(source, 1);
+    lines.splice(slot > source ? slot - 1 : slot, 0, line);
+    const comments = commentsFromLines(lines);
+    if ('op' in line) commit(lines.filter((item): item is Instruction => 'op' in item), comments);
+    else commitComments(comments);
   }
 
   function retargetJump(source: string, target: string) {
@@ -381,32 +354,25 @@
     event.preventDefault();
     const slot = slotAt(event);
     if (dragged.kind === 'new-command') {
-      const instructionIndex = baseRows.slice(0, slot).filter(({ kind }) => kind === 'instruction').length;
-      add(dragged.op, instructionIndex);
+      add(dragged.op, slot);
     } else if (dragged.kind === 'new-comment') {
-      if (hasFreeCommentPosition(programComments, program.instructions)) {
-        const anchor = baseRows.slice(slot).find(({ kind }) => kind === 'instruction')?.key
-          ?? firstFreeAnchor(programComments, currentOrder());
-        addCommentAt(anchor);
-      }
-    } else if (dragged.kind === 'move-instruction') {
-      const instructionIndex = baseRows.slice(0, slot).filter(({ kind }) => kind === 'instruction').length;
-      move(dragged.id, instructionIndex);
-    } else moveComment(dragged.id, slot);
+      addComment(slot);
+    } else {
+      const { id } = dragged;
+      moveLine(baseRows.findIndex(({ key }) => key === id), slot);
+    }
     clearDrag();
   }
 
-  function moveWithKeyboard(event: KeyboardEvent, id: string) {
+  function moveWithKeyboard(event: KeyboardEvent, index: number) {
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
     event.preventDefault();
-    const index = program.instructions.findIndex((instruction) => instruction.id === id);
-    if (event.key === 'ArrowUp' && index > 0) move(id, index - 1);
-    if (event.key === 'ArrowDown' && index < program.instructions.length - 1) move(id, index + 2);
+    moveLine(index, event.key === 'ArrowUp' ? index - 1 : index + 2);
   }
 
   function updateCommentDraft(event: Event) {
     const textarea = event.currentTarget as HTMLTextAreaElement;
-    commentDraft = Array.from(textarea.value.replace(/[\r\n]+/g, ' ')).slice(0, 12).join('');
+    commentDraft = Array.from(textarea.value.replace(/[\r\n]+/g, ' ')).slice(0, commentLimit).join('');
     textarea.value = commentDraft;
   }
 </script>
@@ -480,7 +446,6 @@
           draggable="true"
           bind:this={addCommentButton}
           aria-haspopup="dialog"
-          disabled={!hasFreeCommentPosition(programComments, program.instructions)}
           on:dragstart={(event) => startDrag(event, { kind: 'new-comment' })}
           on:dragend={clearDrag}
           on:click={() => addComment()}
@@ -557,7 +522,7 @@
                 draggable="true"
                 aria-label={`${row.line} · ${labelFor(row.instruction.op)} · ${t(language, 'moveInstruction')}`}
                 title={t(language, 'moveInstruction')}
-                on:keydown={(event) => moveWithKeyboard(event, row.key)}
+                on:keydown={(event) => moveWithKeyboard(event, row.index)}
               >⠿</button>
             {/if}
             <span class="line-number">
@@ -571,6 +536,7 @@
             {:else}
               {#if needsMemoryOperand(row.instruction.op)}
                 <MemorySlotPicker
+                  {warehouseGrid}
                   slots={memorySlots}
                   operand={typeof row.instruction.operand !== 'string' ? row.instruction.operand : undefined}
                   {allowIndirect}
@@ -661,9 +627,11 @@
       value={commentDraft}
       on:input={updateCommentDraft}
     ></textarea>
-    <div class="comment-character-count" data-testid="comment-character-count">{t(language, 'commentCharacterCount', { count: Array.from(commentDraft).length })}</div>
+    <div class="comment-character-count" data-testid="comment-character-count">
+      {t(language, 'commentCharacterCount', { count: Array.from(commentDraft).length, limit: commentLimit })}
+    </div>
     <div class="comment-dialog-actions">
-      {#if !commentEditor.isNew}
+      {#if commentEditor.slot === undefined}
         <button type="button" class="secondary-button" data-testid="delete-comment" on:click={removeComment}>{t(language, 'removeComment')}</button>
       {/if}
       <button type="button" class="secondary-button" data-testid="cancel-comment" on:click={dismissComment}>{t(language, 'cancelComment')}</button>
@@ -681,7 +649,7 @@
   .workflow-drag-handle { width: 28px; height: 28px; color: var(--muted); cursor: grab; touch-action: none; }
   .workflow-drag-handle:active { cursor: grabbing; }
   .workflow-content { display: grid; grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows .2s ease, opacity .16s ease; }
-  .workflow-content-inner { min-height: 0; overflow: hidden; }
+  .workflow-content-inner { min-height: 0; overflow: visible; }
   .workflow-content:not(.collapsed) .workflow-content-inner:has(:global([data-operand-picker] [aria-expanded='true'])) {
     overflow: visible;
   }
@@ -706,7 +674,7 @@
     .workflow-drag-handle { display: none; }
     .editor-panel .panel-heading, .editor-panel.minimized .panel-heading { padding-left: 0; }
   }
-  .command-palette { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 6px; margin: 15px 0; }
+  .command-palette { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 6px; margin: 15px 0; position: sticky; top: 0; z-index: 2; padding: 0 5px; background: transparent; }
   .command-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
   .command-chip {
     padding: 7px 8px;

@@ -67,6 +67,20 @@ describe('Office Zero interpreter', () => {
     expect(result.events).toContainEqual({ type: 'memoryAddressResolved', source: 0, target: 2 });
   });
 
+  it.each([['bumpUp', 1], ['bumpDown', -1]] as const)('moves to the resolved slot before %s', (op, delta) => {
+    const instructions = program([{ id: 'change', op, operand: indirect }]);
+    const initial = createInitialState([], { memorySlots: [0, 2], initialMemory: { 0: 2, 2: 8 }, allowIndirect: true });
+    const result = step(instructions, initial);
+    const value = { kind: 'number', value: 8 + delta };
+    expect(result.events.slice(1)).toEqual([
+      { type: 'memoryAddressResolved', source: 0, target: 2 },
+      { type: 'workerMoved', target: 'memory-2' },
+      { type: 'valueStored', address: 2, value, delta },
+      { type: 'handsChanged', value },
+    ]);
+    expect(result.state.steps).toBe(1);
+  });
+
   it.each([undefined, 'A', -1, 3] as const)('reports an invalid pointer containing %s', (pointer) => {
     const instructions = program([{ id: 'load', op: 'load', operand: indirect }]);
     const setup = { memorySlots: [0, 2], allowIndirect: true, initialMemory: pointer === undefined ? {} : { 0: pointer } };
@@ -105,6 +119,8 @@ describe('Office Zero interpreter', () => {
       const result = run(instructions, ['B'], [], undefined, { initialMemory: { 0: stored } });
       expect(result.error?.code).toBe('invalid-value-type');
       expect(result.events.map(({ type }) => type)).not.toContain('arithmeticPerformed');
+      expect(result.events).not.toContainEqual(expect.objectContaining({ type: 'workerMoved', target: 'memory-0' }));
+      expect(result.events.map(({ type }) => type)).not.toContain('valueStored');
     },
   );
 

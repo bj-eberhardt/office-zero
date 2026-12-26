@@ -36,7 +36,7 @@
       [9,0,-3,2,-6,-6,4,-9]
     ]
   },
-  "challenge": { "size": 11, "speed": 80 },
+  "challenge": { "size": 11, "speed": 70 },
   "examples": [
     { "inbox": [4, -2, 0, -4], "outbox": [5, 0, 3, 0] }
   ],

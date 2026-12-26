@@ -242,6 +242,42 @@ test('drags a curved jump arrow to the edge before a command and saves its targe
   await expect(arrow).toHaveAttribute('data-target-line', '2');
 });
 
+for (const width of [1024, 1440, 390]) {
+  test(`scrolls a long workflow while holding a jump at either edge at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 660 });
+    await seedProgress(page, '01-the-intake-switch');
+    await page.goto('/');
+    await page.getByTestId('level-02-the-recurring-file').click();
+    await page.getByTestId('control-report-toggle').click();
+    await page.getByTestId('officezero-program-source').fill('JUMP a\na:\n' + 'INPUT\nOUTPUT\n'.repeat(20));
+    await page.getByTestId('officezero-program-apply').click();
+    await page.getByTestId('control-report-toggle').click();
+    const panel = page.getByTestId('workflow-panel');
+    const arrow = page.getByTestId('jump-arrow');
+    const snap = page.getByTestId('jump-snap-edge');
+    await expect(arrow).toHaveAttribute('data-target-line', '2');
+    await panel.evaluate(element => element.scrollTop = 0);
+    await page.getByTestId('jump-handle').hover();
+    const bounds = (await panel.boundingBox())!;
+    const x = bounds.x + bounds.width - 50;
+    const bottom = Math.min(page.viewportSize()!.height, bounds.y + bounds.height) - 8;
+    await page.mouse.down();
+    await page.mouse.move(x, bottom);
+    await expect(snap).toHaveAttribute('data-target-line', '41');
+    await page.mouse.up();
+    await expect(arrow).toHaveAttribute('data-target-line', '41');
+
+    await page.getByTestId('jump-arrowhead').hover();
+    await page.mouse.down();
+    const top = Math.max(0, (await panel.boundingBox())!.y);
+    await page.mouse.move(x, top + 8);
+    await expect(snap).toHaveAttribute('data-target-line', '1');
+    await page.mouse.up();
+    await expect(arrow).toHaveAttribute('data-target-line', '1');
+    await expect(page.getByTestId('program-row').first()).toBeInViewport();
+  });
+}
+
 test('gives new jumps distinct labels and colors even when they share a target', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await seedProgress(page, '01-the-intake-switch');

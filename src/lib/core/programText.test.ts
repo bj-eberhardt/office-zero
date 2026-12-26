@@ -76,6 +76,16 @@ describe('Office Zero program text', () => {
     expect(serializeProgramText(parsed.instructions, parsed.comments)).toBe(exported);
   });
 
+  it('preserves consecutive comments at a label and after the last instruction', () => {
+    const parsed = parseProgramText('JUMP a\na:\nCOMMENT iterate\nCOMMENT out\nOUTPUT\nCOMMENT one\nCOMMENT two', ops);
+    if (!parsed.ok) throw new Error(parsed.error.code);
+    expect(parsed.comments.map(({ text }) => text)).toEqual(['iterate', 'out', 'one', 'two']);
+    expect(parsed.instructions[0].operand).toBe(parsed.instructions[1].id);
+    expect(serializeProgramText(parsed.instructions, parsed.comments)).toContain(
+      'a:\n    COMMENT iterate\n    COMMENT out\n    OUTPUT\n    COMMENT one\n    COMMENT two\n'
+    );
+  });
+
   it('round-trips a comment after the final command', () => {
     const instructions: Instruction[] = [{ id: 'output', op: 'output' }];
     const comments: ProgramComment[] = [{ id: 'tail', text: 'End note' }];
@@ -87,8 +97,16 @@ describe('Office Zero program text', () => {
     expect(serializeProgramText(parsed.instructions, parsed.comments)).toBe(exported);
   });
 
-  it('ignores overlong comments', () => {
-    const parsed = parseProgramText('INPUT\nCOMMENT this comment is much too long\nOUTPUT', ops);
+  it('preserves 20 Unicode characters in comments before and after commands', () => {
+    const text = '1234567890123456789📦';
+    const parsed = parseProgramText(`COMMENT ${text}\nINPUT\nCOMMENT ${text}`, ops);
+    if (!parsed.ok) throw new Error('Expected valid program');
+    expect(parsed.comments.map(comment => comment.text)).toEqual([text, text]);
+    expect(serializeProgramText(parsed.instructions, parsed.comments)).toContain(`COMMENT ${text}\n    INPUT\n    COMMENT ${text}\n`);
+  });
+
+  it('ignores comments longer than 20 characters', () => {
+    const parsed = parseProgramText('INPUT\nCOMMENT 123456789012345678901\nOUTPUT', ops);
     expect(parsed).toMatchObject({ ok: true, instructions: [{ op: 'input' }, { op: 'output' }], comments: [] });
   });
 

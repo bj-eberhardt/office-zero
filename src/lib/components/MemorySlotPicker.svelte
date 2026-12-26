@@ -5,7 +5,9 @@
   import type { Language, MemoryOperand } from '#lib/core/types';
   import { t } from '#lib/content/i18n';
 
-  let { slots, operand, label, language, allowIndirect, onSelect }: {
+  import { warehouseRows } from '#lib/content/warehouseGrid';
+  let { slots, warehouseGrid, operand, label, language, allowIndirect, onSelect }: {
+    warehouseGrid?: import('#lib/core/types').LevelDefinition['warehouseGrid'];
     slots: number[];
     operand?: MemoryOperand;
     label: string;
@@ -17,6 +19,7 @@
   const pickerId = $props.id();
   let root: HTMLDivElement;
   let trigger: HTMLButtonElement;
+  const rows = $derived(warehouseGrid ? warehouseRows(warehouseGrid) : []);
   let grid = $state<HTMLDivElement>();
   let open = $state(false);
   let below = $state(false);
@@ -103,9 +106,12 @@
           <button type="button" data-testid="address-mode-indirect" aria-pressed={pickIndirect} onclick={() => { pickIndirect = true; }}>{t(language, 'indirectAddress')}</button>
         </div>
       {/if}
-      <div class="slot-options" style:grid-template-columns={`repeat(${Math.min(slots.length, 3)}, 44px)`}>
+      <div class="slot-options" style:grid-template-columns={`repeat(${warehouseGrid?.columns ?? Math.min(slots.length, 3)}, 44px)`}>
         {#each slots as slot (slot)}
+          {@const row = rows.findIndex(values => values.includes(slot))}
           <button
+            style:grid-row={row >= 0 ? row + 1 : undefined}
+            style:grid-column={row >= 0 ? rows[row].indexOf(slot) + 1 : undefined}
             type="button"
             data-testid={`memory-slot-${slot}`}
             data-address={slot}
