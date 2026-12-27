@@ -7,6 +7,23 @@ const input = (id: string) => ({ id, op: 'input' as const });
 const output = (id: string) => ({ id, op: 'output' as const });
 
 describe('Office Zero interpreter', () => {
+  it('checks remaining input and output after jumping to the end', () => {
+    const workflow = program([{ id: 'skip', op: 'jump', operand: '@end' }, input('unused')]);
+
+    expect(run(workflow, [], []).state).toMatchObject({ status: 'completed', steps: 1 });
+    expect(run(workflow, [1], []).error?.code).toBe('program-ended-early');
+    expect(run(workflow, [], [1]).error?.code).toBe('wrong-output');
+  });
+
+  it('finishes a conditional jump to the end in the same step', () => {
+    const workflow = program([{ id: 'exit', op: 'jumpEmpty', operand: '@end' }, input('unused')]);
+
+    const result = step(workflow, createInitialState([]));
+
+    expect(result.state).toMatchObject({ status: 'completed', pc: 2, steps: 1 });
+    expect(result.events).toHaveLength(1);
+  });
+
   const indirect = { mode: 'indirect', slot: 0 } as const;
 
   it.each([

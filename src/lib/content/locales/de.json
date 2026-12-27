@@ -91,6 +91,7 @@
     "fileReadFailed": "Die TXT-Datei konnte nicht gelesen werden.",
     "moveJumpTarget": "Pfeil ziehen oder Pfeiltasten nutzen",
     "jumpTargetBeforeLine": "Sprung vor Zeile {line}",
+    "jumpTargetEnd": "Sprung ans Programmende",
     "jumpTargetMissing": "Sprungziel fehlt",
     "newPackages": "Neue Pakete",
     "failedTitle": "Auftrag noch nicht erfüllt",

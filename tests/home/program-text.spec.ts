@@ -137,6 +137,19 @@ test('inserts iterate before out and keeps both comments at the jump target', as
   await expect(source).toHaveValue(/a:\n    COMMENT iterate\n    COMMENT out\n    LOAD 1/);
 });
 
+test('drops a command after the last comment when released at its center', async ({ page }) => {
+  await openWorkspace(page);
+  await page.getByTestId('command-input').click();
+  await page.getByTestId('command-comment').click();
+  await page.getByTestId('comment-dialog-textarea').fill('tail');
+  await page.getByTestId('save-comment').click();
+
+  await page.getByTestId('command-output').dragTo(page.getByTestId('comment-row'));
+
+  await expect(page.getByTestId('comment-row')).toHaveAttribute('data-row-position', '1');
+  await expect(page.getByTestId('program-row').last()).toHaveAttribute('data-row-position', '2');
+});
+
 test('appends commands after a trailing comment and respects explicit drop positions', async ({ page }) => {
   await openWorkspace(page);
   const comment = page.getByTestId('comment-row');

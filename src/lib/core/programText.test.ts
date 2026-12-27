@@ -116,13 +116,21 @@ describe('Office Zero program text', () => {
     },
   );
 
+  it('preserves separate labels between trailing comments and at the end', () => {
+    const source = '    JUMP a\n    JUMP b\n    COMMENT one\na:\n    COMMENT two\nb:\n';
+    const parsed = parseProgramText(source, ops);
+
+    if (!parsed.ok) throw new Error(parsed.error.code);
+    expect(serializeProgramText(parsed.instructions, parsed.comments)).toContain(source);
+    expect(parsed.instructions.map(({ operand }) => jumpTargetIndex(parsed.instructions, operand))).toEqual([2, 2]);
+  });
+
   it.each([
     ['INPUT\nJUMP nowhere', 'unknown-label', 2],
     ['INPUT\nSTORE [0]', 'indirect-address', 2],
     ['INPUT\nSTORE 100', 'invalid-operand', 2],
     ['a:\nINPUT\na:\nOUTPUT', 'duplicate-label', 3],
     ['INPUT\nWHAT', 'unknown-command', 2],
-    ['INPUT\nJUMP end\nend:', 'unknown-label', 2],
   ])('reports code and line for invalid text %s', (text, code, line) => {
     expect(parseProgramText(text, ops)).toMatchObject({ ok: false, error: { code, line } });
   });

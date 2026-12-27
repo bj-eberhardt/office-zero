@@ -1,14 +1,15 @@
 <script lang="ts">
   import { afterUpdate, onMount } from 'svelte';
   import type { Instruction } from '#lib/core/types';
-  import { isJump, jumpTargetIndex } from '#lib/core/jumpTargets';
+  import { isJump, jumpRow, programEnd, type ProgramLine } from '#lib/core/jumpTargets';
   import { jumpColor } from './jumpColors';
 
+  export let lines: ProgramLine[];
   export let instructions: Instruction[];
   export let hidden = false;
   export let onTarget: (source: string, target: string) => void;
 
-  type Edge = { id: string; top: number; bottom: number; left: number; right: number };
+  type Edge = { line: number; id: string; top: number; bottom: number; left: number; right: number };
   type Drag = {
     id: string; pointer: number; x: number; y: number; target: string | null; handle: Element;
     originX: number; originY: number; moved: boolean;
@@ -25,16 +26,17 @@
 
   $: edgeById = new Map(edges.map((edge) => [edge.id, edge]));
   $: snap = drag?.moved && drag.target ? edgeById.get(drag.target) : undefined;
-  $: connections = layoutConnections(instructions, edgeById, drag, width, height);
+  $: connections = layoutConnections(instructions, lines, edgeById, drag, width, height);
   $: snapColor = connections.find(({ moving }) => moving)?.color;
 
-  function layoutConnections(instructions: Instruction[], edgeById: Map<string, Edge>, drag: Drag | null, width: number, height: number) {
+  function layoutConnections(instructions: Instruction[], lines: ProgramLine[], edgeById: Map<string, Edge>, drag: Drag | null, width: number, height: number) {
     const targetCounts = new Map<string, number>();
     const jumps = instructions.filter(({ op }) => isJump(op)).flatMap((instruction) => {
       const source = edgeById.get(instruction.id);
       if (!source) return [];
       const moving = drag?.moved && drag.id === instruction.id ? drag : null;
-      const targetId = moving ? moving.target : instructions[jumpTargetIndex(instructions, instruction.operand)]?.id;
+      const slot = jumpRow(instructions, lines, instruction);
+      const targetId = moving ? moving.target : slot === lines.length ? programEnd : lines[slot]?.id;
       const target = targetId ? edgeById.get(targetId) : undefined;
       if (!target && !moving) return [];
       if (target) targetCounts.set(target.id, (targetCounts.get(target.id) ?? 0) + 1);
@@ -69,7 +71,7 @@
         color: jumpColor(instruction.jumpLabel),
         path: `M ${startX} ${startY} C ${rail} ${startY}, ${rail} ${endY}, ${approachX} ${endY} L ${endX} ${endY}`,
         arrowheadTransform: `translate(${endX} ${endY})`,
-        targetLine: target ? instructions.findIndex(({ id }) => id === target.id) + 1 : undefined,
+        targetLine: target?.line,
         moving: Boolean(moving),
       };
     });
@@ -80,13 +82,16 @@
     if (!list) return;
     width = list.clientWidth;
     height = list.clientHeight;
-    const next = Array.from(list.querySelectorAll<HTMLElement>('[data-instruction-id]'), (row) => ({
-      id: row.dataset.instructionId!,
+    const next = Array.from(list.querySelectorAll<HTMLElement>('[data-row-position]'), (row, index) => ({
+      line: index + 1,
+      id: row.dataset.instructionId ?? row.dataset.commentId!,
       top: row.offsetTop,
       bottom: row.offsetTop + row.offsetHeight,
       left: row.offsetLeft,
       right: row.offsetLeft + row.offsetWidth,
     }));
+    const last = next.at(-1);
+    if (last) next.push({ ...last, id: programEnd, line: next.length + 1, top: last.bottom });
     if (JSON.stringify(next) !== JSON.stringify(edges)) edges = next;
   }
 
@@ -109,7 +114,7 @@
     const x = event.clientX - bounds.left;
     // Keep the drop marker below the sticky commands when dragging upwards.
     const y = Math.max(event.clientY, palette?.getBoundingClientRect().bottom ?? 0) - bounds.top;
-    if (!edges.length || x < 0 || x > width || y < 0 || y > edges[edges.length - 1].bottom) return { x, y, target: null };
+    if (!edges.length || x < 0 || x > width || y < 0 || y > edges[edges.length - 1].bottom + 16) return { x, y, target: null };
     const closest = edges.reduce((best, edge) => Math.abs(edge.top - y) < Math.abs(best.top - y) ? edge : best);
     return { x, y, target: closest.id };
   }
@@ -202,7 +207,7 @@
     {#if snap}
       <rect
         data-testid="jump-snap-edge"
-        data-target-line={instructions.findIndex(({ id }) => id === snap?.id) + 1}
+        data-target-line={snap.line}
         x={snap.left + 4}
         y={snap.top - 2}
         width={snap.right - snap.left - 12}

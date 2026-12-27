@@ -1,4 +1,4 @@
-import { jumpTargetIndex } from './jumpTargets';
+import { jumpTargetIndex, programEnd } from './jumpTargets';
 import { value } from './types';
 import type {
   EvaluationResult,
@@ -232,6 +232,10 @@ export function step(program: Program, state: MachineState): { state: MachineSta
     }
   }
 
+  if (next.pc === program.instructions.length && instruction.operand === programEnd) {
+    if (next.inboxIndex < next.inbox.length) return fail(error('program-ended-early', next.pc));
+    next.status = 'completed';
+  }
   return { state: next, events };
 }
 

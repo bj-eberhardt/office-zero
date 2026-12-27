@@ -109,6 +109,19 @@ describe('profile transfer', () => {
     expect(review.unverifiedLevels).toEqual([nextLevel]);
   });
 
+  it('retains the comment position of a jump to the end', () => {
+    const draft: Program = {
+      ...program,
+      instructions: [{ id: 'skip', op: 'jump', operand: '@end', beforeCommentId: 'tail' }],
+      comments: [{ id: 'tail', text: 'done' }],
+    };
+    const exported = encodeProfileTransfer(profile, [draft]);
+
+    const imported = decodeProfileTransfer(exported.source);
+
+    expect(imported.transfer.programs).toEqual([draft]);
+  });
+
   it('only uses recorded proofs to verify completed levels', () => {
     const draft = { ...program, instructions: solution };
     const exported = encodeProfileTransfer({ ...profile, proofs: {} }, [draft]);

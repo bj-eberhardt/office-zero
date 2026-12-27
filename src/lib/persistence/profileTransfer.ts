@@ -152,7 +152,8 @@ function isProofs(value: unknown): value is TransferPayload['proofs'] {
 function isInstruction(value: unknown): value is Instruction {
   if (!isRecord(value) || !isId(value.id) || !opCodes.some((op) => op === value.op)) return false;
   const { operand, jumpLabel } = value;
-  return (jumpLabel === undefined || typeof jumpLabel === 'string')
+  return (value.beforeCommentId === undefined || isId(value.beforeCommentId))
+    && (jumpLabel === undefined || typeof jumpLabel === 'string')
     && (operand === undefined || typeof operand === 'string' || Number.isSafeInteger(operand)
       || (isRecord(operand) && operand.mode === 'indirect' && Number.isSafeInteger(operand.slot)));
 }

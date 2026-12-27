@@ -1,4 +1,4 @@
-import { isJump, jumpTargetIndex, withJumpLabels } from './jumpTargets';
+import { isJump, jumpRow, programLines, targetAt, withJumpLabels } from './jumpTargets';
 import { commandLabels, formatMemoryOperand, opCodes } from './types';
 import type { Instruction, OpCode, ProgramComment } from './types';
 
@@ -60,7 +60,7 @@ export function parseProgramText(source: string, availableOps: OpCode[], options
       const label = text.slice(0, -1).toLowerCase();
       if (!labelPattern.test(label)) return failure('invalid-operand', line, label);
       if (labels.has(label)) return failure('duplicate-label', line, label);
-      labels.set(label, instructions.length);
+      labels.set(label, instructions.length + comments.length);
       continue;
     }
 
@@ -88,26 +88,28 @@ export function parseProgramText(source: string, availableOps: OpCode[], options
     instructions.push(instruction);
   }
 
-  for (const { instruction, label, line } of jumps) {
-    const index = labels.get(label);
-    if (index === undefined || !instructions[index]) return failure('unknown-label', line, label);
-    instruction.operand = instructions[index].id;
-    instruction.jumpLabel = label;
-  }
   const parsedComments = comments.map(({ index, text }) => ({
     id: crypto.randomUUID(),
     text,
     beforeInstructionId: instructions[index]?.id,
   }));
+  const rows = programLines(instructions, parsedComments);
+  for (const { instruction, label, line } of jumps) {
+    const slot = labels.get(label);
+    if (slot === undefined) return failure('unknown-label', line, label);
+    Object.assign(instruction, targetAt(rows, slot));
+    instruction.jumpLabel = label;
+  }
   return { ok: true, instructions: withJumpLabels(instructions), comments: parsedComments };
 }
 
 export function serializeProgramText(instructions: Instruction[], comments: ProgramComment[] = []): string {
   const labelled = withJumpLabels(instructions);
+  const rows = programLines(labelled, comments);
   const targets = new Map<number, string[]>();
   for (const instruction of labelled) {
     if (!isJump(instruction.op) || !instruction.jumpLabel) continue;
-    const index = jumpTargetIndex(labelled, instruction.operand);
+    const index = jumpRow(labelled, rows, instruction);
     if (index < 0) continue;
     const labels = targets.get(index) ?? [];
     labels.push(instruction.jumpLabel);
@@ -115,23 +117,16 @@ export function serializeProgramText(instructions: Instruction[], comments: Prog
   }
 
   const lines = [HEADER, ''];
-  const commentsByIndex = new Map<number, string[]>();
-  for (const comment of comments) {
-    const target = comment.beforeInstructionId === undefined
-      ? instructions.length
-      : instructions.findIndex(({ id }) => id === comment.beforeInstructionId);
-    const index = target < 0 ? instructions.length : target;
-    const group = commentsByIndex.get(index) ?? [];
-    group.push(`${INDENT}COMMENT ${Array.from(comment.text).slice(0, commentLimit).join('')}`);
-    commentsByIndex.set(index, group);
-  }
-  for (const [index, instruction] of labelled.entries()) {
-    for (const label of targets.get(index) ?? []) lines.push(`${label}:`);
-    lines.push(...(commentsByIndex.get(index) ?? []));
+  for (const [index, instruction] of rows.entries()) {
+    for (const label of targets.get(index) ?? []) lines.push(label + ':');
+    if (!('op' in instruction)) {
+      lines.push(INDENT + 'COMMENT ' + Array.from(instruction.text).slice(0, commentLimit).join(''));
+      continue;
+    }
     const operand = isJump(instruction.op) ? instruction.jumpLabel : instruction.operand;
     const text = typeof operand === 'object' ? formatMemoryOperand(operand) : operand;
     lines.push(`${INDENT}${commandLabels[instruction.op]}${text === undefined ? '' : ` ${text}`}`);
   }
-  lines.push(...(commentsByIndex.get(instructions.length) ?? []));
+  for (const label of targets.get(rows.length) ?? []) lines.push(label + ':');
   return `${lines.join('\n')}\n`;
 }

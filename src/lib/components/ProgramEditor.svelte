@@ -10,7 +10,7 @@
   import { commentLimit, serializeProgramText } from '#lib/core/programText';
   import { formatMemoryOperand, needsMemoryOperand } from '#lib/core/types';
   import type { Instruction, Language, MemoryOperand, OpCode, Program, ProgramComment, ProgramSnapshot } from '#lib/core/types';
-  import { isJump, jumpTargetIndex, withJumpLabels } from '#lib/core/jumpTargets';
+  import { isJump, jumpRow, programEnd, programLines, targetAt, withJumpLabels, type ProgramLine } from '#lib/core/jumpTargets';
   import { descriptionFor, labelFor, t } from '#lib/content/i18n';
   import type { WalkthroughInstruction } from '#lib/content/walkthroughExercise';
   import CommandGuide from './CommandGuide.svelte';
@@ -84,15 +84,6 @@
     return typeof operand === 'number' ? operand : memorySlots[0];
   }
 
-  function currentOrder() {
-    const instructions = labelledInstructions;
-    return instructions.map((instruction) => {
-      if (!isJump(instruction.op)) return instruction;
-      const target = instructions[jumpTargetIndex(instructions, instruction.operand)];
-      return target && target.id !== instruction.operand ? { ...instruction, operand: target.id } : instruction;
-    });
-  }
-
   function snapshot(instructions = program.instructions, comments = programComments): ProgramSnapshot {
     return {
       instructions: instructions.map((instruction) => ({ ...instruction })),
@@ -108,21 +99,16 @@
     applyEdit(withJumpLabels(instructions), comments, [...undoStack, snapshot()], []);
   }
 
-  $: baseRows = editorRows(labelledInstructions, programComments, null, null);
-  $: rows = editorRows(labelledInstructions, programComments, dragged, dropIndex);
+  $: lines = programLines(labelledInstructions, programComments);
+  $: baseRows = editorRows(lines, null, null);
+  $: rows = editorRows(lines, dragged, dropIndex);
 
-  function editorRows(instructions: Instruction[], comments: ProgramComment[], item: Dragged | null, slot: number | null): EditorRow[] {
-    const result: EditorRow[] = [];
-    for (let index = 0; index < instructions.length; index += 1) {
-      const instruction = instructions[index];
-      for (const comment of comments.filter(({ beforeInstructionId }) => beforeInstructionId === instruction.id)) {
-        result.push({ key: comment.id, kind: 'comment', comment, index: result.length, line: null, preview: false });
-      }
-      result.push({ key: instruction.id, kind: 'instruction', instruction, index: result.length, instructionIndex: index, line: index + 1, preview: false });
-    }
-    for (const comment of comments.filter(({ beforeInstructionId }) => beforeInstructionId === undefined)) {
-      result.push({ key: comment.id, kind: 'comment', comment, index: result.length, line: null, preview: false });
-    }
+  function editorRows(lines: ProgramLine[], item: Dragged | null, slot: number | null): EditorRow[] {
+    let instructionIndex = 0;
+    const result = lines.map((line, index): EditorRow => {
+      if (!('op' in line)) return { key: line.id, kind: 'comment', comment: line, index, line: null, preview: false };
+      return { key: line.id, kind: 'instruction', instruction: line, index, instructionIndex, line: ++instructionIndex, preview: false };
+    });
     if (!item || slot === null) return result;
     const source = 'id' in item ? result.findIndex(({ key }) => key === item.id) : -1;
     if ('id' in item && (source === -1 || source === slot || source + 1 === slot)) return result;
@@ -146,9 +132,36 @@
     return result;
   }
 
-  function orderedLines() {
-    const instructions = currentOrder();
-    return baseRows.map(row => row.kind === 'comment' ? row.comment : instructions[row.instructionIndex]);
+  function editLines(source: number | null, slot: number, inserted?: ProgramLine) {
+    const next = [...lines];
+    const removed = source === null ? undefined : next.splice(source, 1)[0];
+    const destination = source !== null && source < slot ? slot - 1 : slot;
+    if (inserted) next.splice(destination, 0, inserted);
+    const commentOnly = !(removed && 'op' in removed) && !(inserted && 'op' in inserted);
+    const instructions = commentOnly ? program.instructions : next.filter((line): line is Instruction => 'op' in line);
+    const updated = instructions.map((instruction) => {
+      if (!isJump(instruction.op)) return instruction;
+      if (instruction === inserted && source === null) {
+        if (instruction.op === 'jumpZero' || instruction.op === 'jumpNegative') {
+          return { ...instruction, ...targetAt(next, destination + 1) };
+        }
+        return { ...instruction, operand: instructions[0].id };
+      }
+      // Targets stay in the gap when a row leaves, and precede a row dropped into that gap.
+      let position = jumpRow(labelledInstructions, lines, instruction);
+      if (position < 0) return instruction;
+      if (source !== null && source < position) position--;
+      if (inserted && destination < position) position++;
+      const target = targetAt(next, position);
+      if (commentOnly && instruction.beforeCommentId === target.beforeCommentId) return instruction;
+      return { ...instruction, ...target };
+    });
+    const comments = commentsFromLines(next);
+    if (commentOnly && updated.every((entry, index) => entry === instructions[index])) {
+      commitComments(comments);
+    } else {
+      commit(updated, comments);
+    }
   }
 
   // Consecutive comments share the next instruction as their anchor, in display order.
@@ -165,18 +178,11 @@
 
   function add(op: OpCode, slot = baseRows.length) {
     if (!availableOps.includes(op)) return;
-    const lines = orderedLines();
-    const instruction: Instruction = { id: crypto.randomUUID(), op, operand: defaultOperand(op) };
-    lines.splice(slot, 0, instruction);
-    const next = lines.filter((line): line is Instruction => 'op' in line);
-    if (isJump(op)) instruction.operand = next[0].id;
-    commit(next, commentsFromLines(lines));
+    editLines(null, slot, { id: crypto.randomUUID(), op, operand: defaultOperand(op) });
   }
 
   function remove(index: number) {
-    const next = currentOrder();
-    const [removed] = next.splice(index, 1);
-    commit(next, commentsFromLines(orderedLines().filter(line => line.id !== removed.id)));
+    editLines(index, index);
   }
 
   function clearProgram() {
@@ -240,9 +246,7 @@
     if (!commentEditor || !commentDraft.trim()) return;
     const { comment, slot } = commentEditor;
     if (slot !== undefined) {
-      const lines = orderedLines();
-      lines.splice(slot, 0, { ...comment, text: commentDraft });
-      commitComments(commentsFromLines(lines));
+      editLines(null, slot, { ...comment, text: commentDraft });
     } else if (comment.text !== commentDraft) {
       commitComments(programComments.map((entry) => entry.id === comment.id ? { ...entry, text: commentDraft } : entry));
     }
@@ -251,14 +255,13 @@
 
   function removeComment() {
     if (!commentEditor || commentEditor.slot !== undefined) return;
-    const commentId = commentEditor.comment.id;
-    commitComments(programComments.filter(({ id }) => id !== commentId));
+    deleteComment(commentEditor.comment.id);
     void dismissComment();
   }
 
   function deleteComment(id: string) {
-    if (!programComments.some((comment) => comment.id === id)) return;
-    commit(labelledInstructions, programComments.filter((comment) => comment.id !== id));
+    const index = lines.findIndex((line) => line.id === id);
+    if (index >= 0) remove(index);
   }
 
   function addComment(slot = baseRows.length) {
@@ -279,33 +282,29 @@
 
   function moveLine(source: number, slot: number) {
     if (source < 0 || slot < 0 || slot > baseRows.length || slot === source || slot === source + 1) return;
-    const lines = orderedLines();
-    const [line] = lines.splice(source, 1);
-    lines.splice(slot > source ? slot - 1 : slot, 0, line);
-    const comments = commentsFromLines(lines);
-    if ('op' in line) commit(lines.filter((item): item is Instruction => 'op' in item), comments);
-    else commitComments(comments);
+    editLines(source, slot, lines[source]);
   }
 
   function retargetJump(source: string, target: string) {
-    const instruction = program.instructions.find(({ id }) => id === source);
-    if (!instruction || !isJump(instruction.op) || instruction.operand === target
-      || !program.instructions.some(({ id }) => id === target)) return;
-    commit(labelledInstructions.map((entry) => entry.id === source ? { ...entry, operand: target } : entry));
+    const instruction = labelledInstructions.find(({ id }) => id === source);
+    const slot = target === programEnd ? lines.length : lines.findIndex(({ id }) => id === target);
+    if (!instruction || !isJump(instruction.op) || slot < 0 || jumpRow(labelledInstructions, lines, instruction) === slot) return;
+    const destination = targetAt(lines, slot);
+    commit(labelledInstructions.map((entry) => entry.id === source ? { ...entry, ...destination } : entry));
   }
 
   function moveJumpWithKeyboard(event: KeyboardEvent, source: string, index: number) {
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
     event.preventDefault();
     const next = index < 0 ? 0 : index + (event.key === 'ArrowUp' ? -1 : 1);
-    const target = program.instructions[next];
-    if (target) retargetJump(source, target.id);
+    if (next >= 0 && next <= lines.length) retargetJump(source, lines[next]?.id ?? programEnd);
   }
 
-  function jumpTitle(language: Language, index: number) {
-    return index < 0
-      ? `${t(language, 'jumpTargetMissing')} · ${t(language, 'moveJumpTarget')}`
-      : `${t(language, 'jumpTargetBeforeLine', { line: index + 1 })} · ${t(language, 'moveJumpTarget')}`;
+  function jumpTitle(language: Language, index: number, length: number) {
+    const target = index === length ? t(language, 'jumpTargetEnd')
+      : index < 0 ? t(language, 'jumpTargetMissing')
+      : t(language, 'jumpTargetBeforeLine', { line: index + 1 });
+    return target + ' · ' + t(language, 'moveJumpTarget');
   }
 
   function startDrag(event: DragEvent, item: Dragged) {
@@ -314,13 +313,11 @@
       event.preventDefault();
       return;
     }
+    const listTop = list.getBoundingClientRect().top - list.scrollTop;
     dropMidpoints = Array.from(list.querySelectorAll<HTMLElement>('[data-row-position]'), (row) => {
-      const position = Number(row.dataset.rowPosition);
-      return [
-        position,
-        row.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop + row.offsetHeight / 2,
-      ] as const;
-    }).sort(([left], [right]) => left - right).map(([, midpoint]) => midpoint);
+      const bounds = row.getBoundingClientRect();
+      return bounds.top - listTop + bounds.height / 2;
+    });
     dragged = item;
     dropIndex = null;
     event.dataTransfer.effectAllowed = item.kind.startsWith('new-') ? 'copy' : 'move';
@@ -340,7 +337,8 @@
   function slotAt(event: DragEvent) {
     const pointerY = event.clientY - list.getBoundingClientRect().top + list.scrollTop;
     for (const [index, midpoint] of dropMidpoints.entries()) {
-      if (pointerY < midpoint) return index;
+      // Chromium truncates drag coordinates. Treat the center pixel as a drop after the row.
+      if (pointerY + 1 <= midpoint) return index;
     }
     return dropMidpoints.length;
   }
@@ -556,9 +554,9 @@
                   onSelect={(operand) => updateOperand(row.key, operand)}
                 />
               {/if}
-              <button class="remove-line" on:click={() => remove(program.instructions.findIndex(({ id }) => id === row.key))} aria-label={t(language, 'removeLine', { line: program.instructions.findIndex(({ id }) => id === row.key) + 1 })}>×</button>
+              <button class="remove-line" on:click={() => remove(row.index)} aria-label={t(language, 'removeLine', { line: program.instructions.findIndex(({ id }) => id === row.key) + 1 })}>×</button>
               {#if isJump(row.instruction.op)}
-                {@const targetIndex = jumpTargetIndex(program.instructions, row.instruction.operand)}
+                {@const targetIndex = jumpRow(labelledInstructions, lines, row.instruction)}
                 <button
                   type="button"
                   class="jump-handle"
@@ -566,8 +564,8 @@
                   data-testid="jump-handle"
                   data-jump-label={row.instruction.jumpLabel}
                   style:--jump-color={jumpColor(row.instruction.jumpLabel)}
-                  aria-label={`${row.instruction.jumpLabel} · ${jumpTitle(language, targetIndex)}`}
-                  title={`${row.instruction.jumpLabel} · ${jumpTitle(language, targetIndex)}`}
+                  aria-label={`${row.instruction.jumpLabel} · ${jumpTitle(language, targetIndex, lines.length)}`}
+                  title={`${row.instruction.jumpLabel} · ${jumpTitle(language, targetIndex, lines.length)}`}
                   on:pointerdown={(event) => jumpConnections.start(event, row.key)}
                   on:keydown={(event) => moveJumpWithKeyboard(event, row.key, targetIndex)}
                 >{row.instruction.jumpLabel}</button>
@@ -580,7 +578,7 @@
         <div class="program-end-dropzone" data-testid="program-drop-end" aria-hidden="true">{t(language, 'dropCommand')}</div>
       {/if}
       {#if hasJumps}
-        <JumpConnections bind:this={jumpConnections} instructions={labelledInstructions} hidden={dragged !== null} onTarget={retargetJump} />
+        <JumpConnections bind:this={jumpConnections} instructions={labelledInstructions} {lines} hidden={dragged !== null} onTarget={retargetJump} />
       {/if}
     </div>
     <div class="workflow-actions">

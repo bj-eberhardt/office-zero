@@ -91,6 +91,7 @@
     "fileReadFailed": "Could not read the TXT file.",
     "moveJumpTarget": "Drag the arrow or use the arrow keys",
     "jumpTargetBeforeLine": "Jump before line {line}",
+    "jumpTargetEnd": "Jump to program end",
     "jumpTargetMissing": "Jump target missing",
     "newPackages": "New packages",
     "failedTitle": "Assignment incomplete",

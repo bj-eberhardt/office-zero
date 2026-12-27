@@ -41,6 +41,7 @@ export interface Instruction {
   op: OpCode;
   operand?: MemoryOperand | string;
   jumpLabel?: string;
+  beforeCommentId?: string;
 }
 
 export interface ProgramComment {
