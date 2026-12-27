@@ -14,9 +14,6 @@
   export let prologueMode: 'start' | 'replay' | null = null;
   export let storyVoicesEnabled: boolean;
   export let onStoryVoicesChange: (enabled: boolean) => void;
-  export let unlockedIds: string[];
-  export let onReplay: (id: string) => void;
-  export let onBack: () => void;
   export let onContinue: () => void;
   export let onClose: () => void;
 
@@ -28,20 +25,12 @@
   $: sceneLevel = levels.find(({ id }) => id === sceneId);
   $: lines = prologueMode ? campaignPrologue.lines : sceneId ? storyScenes[sceneId] : [];
   $: sceneKey = prologueMode ? `prologue-${prologueMode}` : sceneId;
-  $: availableLevels = levels.filter(({ id }) => unlockedIds.includes(id));
   $: isFinale = sceneId === campaignFinale;
 
   onMount(() => {
     dialog.showModal();
     heading.focus({ preventScroll: true });
   });
-
-  function navigate(action: () => void) {
-    showOutro = false;
-    readyScene = null;
-    action();
-    void tick().then(() => heading?.focus({ preventScroll: true }));
-  }
 
   function beginOutro() {
     showOutro = true;
@@ -64,11 +53,11 @@
   class="success-modal story-sheet"
   class:finale={showOutro}
   class:office-dialog={Boolean(sceneLevel) && !showOutro}
-  data-testid={prologueMode ? 'campaign-prologue' : sceneId ? 'story-dialog' : 'story-archive'}
+  data-testid={prologueMode ? 'campaign-prologue' : 'story-dialog'}
   data-after-level={sceneId}
   aria-labelledby="story-heading"
   lang={language}
-  on:cancel|preventDefault={() => replay ? navigate(onBack) : dismiss(prologueMode === 'start' || showOutro ? onContinue : onClose)}
+  on:cancel|preventDefault={() => dismiss(prologueMode === 'start' || (showOutro && !replay) ? onContinue : onClose)}
 >
   {#if chapter && (prologueMode || sceneLevel)}
     <header class="story-heading" class:quiet-heading={showOutro}>
@@ -97,8 +86,8 @@
     {/if}
     <div class="story-actions">
       {#if showOutro}
-        <button type="button" class="primary-button" data-testid="outro-close" on:click={() => replay ? navigate(onBack) : dismiss(onContinue)}>
-          {t(language, replay ? 'storyBack' : 'storyFinish')}
+        <button type="button" class="primary-button" data-testid="outro-close" on:click={() => dismiss(replay ? onClose : onContinue)}>
+          {t(language, replay ? 'close' : 'storyFinish')}
         </button>
       {:else if prologueMode}
         {@const action = readyScene === sceneKey ? 'storyContinue' : 'storySkip'}
@@ -110,7 +99,7 @@
           on:click={() => dismiss(prologueMode === 'start' ? onContinue : onClose)}
         >{t(language, action)}</button>
       {:else if replay}
-        <button type="button" class="secondary-button" data-testid="story-back" on:click={() => navigate(onBack)}>{t(language, 'storyBack')}</button>
+        <button type="button" class="secondary-button" data-testid="story-close" on:click={() => dismiss(onClose)}>{t(language, 'close')}</button>
         {#if isFinale}
           <button type="button" class="primary-button" data-testid="story-continue" on:click={beginOutro}>{t(language, 'storyOutro')}</button>
         {/if}
@@ -120,22 +109,6 @@
           {t(language, isFinale ? 'storyOutro' : sceneLevel?.order === levels.length ? 'storyFinish' : 'storyContinue')}
         </button>
       {/if}
-    </div>
-  {:else}
-    <h2 id="story-heading" tabindex="-1" bind:this={heading}>{t(language, 'storyArchive')}</h2>
-    {#if availableLevels.length}
-      <ul class="story-index">
-        {#each availableLevels as level (level.id)}
-          <li><button type="button" class="secondary-button" data-testid={`story-replay-${level.id}`} on:click={() => navigate(() => onReplay(level.id))}>
-            {String(level.order).padStart(2, '0')} · {levelText(level, language).title}
-          </button></li>
-        {/each}
-      </ul>
-    {:else}
-      <p>{t(language, 'storyArchiveEmpty')}</p>
-    {/if}
-    <div class="story-actions">
-      <button type="button" class="secondary-button" data-testid="close-story-archive" on:click={() => dismiss(onClose)}>{t(language, 'close')}</button>
     </div>
   {/if}
 </dialog>
@@ -152,7 +125,5 @@
   .quiet-heading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   h2[tabindex="-1"]:focus { outline: none; }
   .story-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
-  .story-index { display: grid; gap: 6px; padding: 0; list-style: none; }
-  .story-index button { width: 100%; text-align: left; }
   button { min-height: 44px; }
 </style>

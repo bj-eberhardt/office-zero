@@ -19,7 +19,6 @@ test.describe('campaign story', () => {
     await page.clock.install({ time: new Date(2026, 11, 18, 12) });
     await seedProfile(page, { completed: ['03-stamp-order', '11-adjustment-entries', '12-balance-makeover'], selectedLevelId: '12-balance-makeover' });
     await page.goto('/');
-    await page.getByTestId('open-story-archive').click();
     await page.getByTestId('story-replay-12-balance-makeover').click();
 
     const story = page.getByTestId('story-dialog');
@@ -32,7 +31,7 @@ test.describe('campaign story', () => {
       await expect.poll(() => story.getByTestId(id).evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
     }
     await expect(story.getByTestId('story-incoming-belt')).toHaveCount(0);
-    await story.getByTestId('story-back').click();
+    await story.getByTestId('story-close').click();
     await page.getByTestId('story-replay-03-stamp-order').click();
     for (const id of ['story-incoming-belt', 'story-outgoing-belt']) {
       await expect.poll(() => story.getByTestId(id).evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
@@ -93,12 +92,10 @@ test.describe('campaign story', () => {
     await page.getByTestId('close-command-intro').click();
     await expect(page.getByTestId('chapter-motif')).toHaveAttribute('data-chapter', 'costs');
 
-    await page.getByTestId('open-story-archive').click();
-    const archive = page.getByTestId('story-archive');
-    await archive.getByTestId('story-replay-08-the-zero-point').click();
+    await page.getByTestId('story-replay-08-the-zero-point').click();
     await expect(story).toHaveAttribute('data-after-level', '08-the-zero-point');
-    await story.getByTestId('story-back').click();
-    await expect(archive).toBeVisible();
+    await story.getByTestId('story-close').click();
+    await expect(page.getByTestId('story-replay-08-the-zero-point')).toBeFocused();
   });
 
   test('labels the carton at the end of chapter three and hands it to Records', async ({ page }) => {
@@ -306,12 +303,11 @@ test.describe('campaign story', () => {
     await expect(page.getByTestId('run-program')).toBeFocused();
     await page.reload();
     await expect(page.getByTestId('chapter-motif')).toHaveAttribute('data-milestone', 'true');
-    await page.getByTestId('open-story-archive').click();
     await page.getByTestId('story-replay-56-closed-by-head-office').click();
     await story.getByTestId('story-continue').click();
     await expect(outro).toBeVisible();
     await story.getByTestId('outro-close').click();
-    await expect(page.getByTestId('story-archive')).toBeVisible();
+    await expect(page.getByTestId('story-replay-56-closed-by-head-office')).toBeFocused();
   });
 
   for (const language of ['de', 'en'] as const) {
@@ -324,7 +320,6 @@ test.describe('campaign story', () => {
         preferences: { language },
       });
       await page.goto('/');
-      await page.getByTestId('open-story-archive').click();
       await page.getByTestId('story-replay-56-closed-by-head-office').click();
       const story = page.getByTestId('story-dialog');
       await story.getByTestId('story-continue').click();
@@ -368,30 +363,94 @@ test.describe('campaign story', () => {
     await expect.poll(() => motif.getByTestId('chapter-prop-image').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
     await page.getByTestId('open-chapter-file-note').click();
     await expect(page.getByTestId('chapter-file-note')).toHaveAttribute('open', '');
-    await page.getByTestId('open-story-archive').click();
     await page.getByTestId('story-replay-45-sorting-central').click();
     const story = page.getByTestId('story-dialog');
     await expect(story).toHaveAttribute('data-after-level', '45-sorting-central');
     await expect(story.getByTestId('story-stage')).toHaveAttribute('data-chapter', 'decision');
     await page.keyboard.press('Escape');
-    await expect(page.getByTestId('story-archive')).toBeVisible();
+    await expect(page.getByTestId('story-replay-45-sorting-central')).toBeFocused();
     expect(await page.evaluate(() => indexedDB.databases())).toEqual([]);
   });
-});
 
-test('keeps the story archive in the level rail and scrolls the active level into view on load', async ({ page }) => {
-  await page.setViewportSize({ width: 768, height: 600 });
-  await seedProfile(page, { completed: ['11-adjustment-entries'], selectedLevelId: '12-balance-makeover' });
-  await page.goto('/');
+  test('scrolls the full assignment list with the workspace in both desktop layouts', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await seedProfile(page, { selectedLevelId: '01-the-intake-switch', preferences: { reducedMotion: true } });
+    await page.goto('/');
+    const rail = page.getByTestId('level-rail');
+    const toggle = rail.getByTestId('toggle-level-rail');
+    const heading = rail.getByTestId('level-rail-heading');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(heading).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 
-  await expect(page.locator('.topbar').getByTestId('open-story-archive')).toHaveCount(0);
-  await expect(page.getByTestId('open-story-archive')).toBeVisible();
-  const currentLevel = page.getByTestId('level-12-balance-makeover');
-  await expect(currentLevel).toHaveAttribute('aria-current', 'step');
-  await expect.poll(() => currentLevel.evaluate((item) => {
-    const rail = item.closest('[data-testid="level-rail"]')!;
-    const railBounds = rail.getBoundingClientRect();
-    const itemBounds = item.getBoundingClientRect();
-    return itemBounds.top >= railBounds.top && itemBounds.bottom <= railBounds.bottom;
-  })).toBe(true);
+    for (const expanded of [true, false]) {
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+
+      await expect(rail.getByTestId('level-56-closed-by-head-office')).toBeInViewport();
+      expect(await rail.evaluate((element) => element.scrollHeight - element.clientHeight)).toBe(0);
+      await expect(toggle).toBeInViewport({ ratio: 1 });
+      await expect(heading).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      await expect(page.getByTestId('scene-card')).toBeInViewport({ ratio: 1 });
+      await expect(page.getByTestId('command-input')).toBeInViewport({ ratio: 1 });
+      await expect(page.getByTestId('program-editor')).toBeInViewport({ ratio: 1 });
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-expanded', String(!expanded));
+    }
+  });
+
+  test('preserves the desktop page position when restoring a late assignment and toggling the rail', async ({ page }) => {
+    // Given
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const levelId = '56-closed-by-head-office';
+    await seedProfile(page, {
+      completed: ['55-which-side-is-the-front', levelId],
+      selectedLevelId: levelId,
+      preferences: { reducedMotion: true },
+    });
+    const mission = page.getByTestId('current-mission');
+    await page.goto('/');
+    await expect(mission).toHaveAttribute('data-level-id', levelId);
+
+    // When
+    await page.reload();
+
+    // Then
+    await expect(mission).toHaveAttribute('data-level-id', levelId);
+    await expect(page.getByTestId('level-objective')).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId(`level-${levelId}`)).toHaveAttribute('aria-current', 'step');
+    await page.evaluate(() => window.scrollTo(0, 480));
+    const toggle = page.getByTestId('toggle-level-rail');
+    for (const expanded of [false, true]) {
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-expanded', String(expanded));
+      expect(await page.evaluate(() => window.scrollY)).toBe(480);
+    }
+  });
+
+  test('offers replay directly on completed levels and scrolls the active level into view on load', async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 600 });
+    await seedProfile(page, { completed: ['11-adjustment-entries'], selectedLevelId: '12-balance-makeover' });
+    await page.goto('/');
+
+    await expect(page.getByTestId('open-story-archive')).toHaveCount(0);
+    const replay = page.getByTestId('level-rail').getByTestId('story-replay-11-adjustment-entries');
+    await expect(replay).toBeHidden();
+    const currentLevel = page.getByTestId('level-12-balance-makeover');
+    await expect(currentLevel).toHaveAttribute('aria-current', 'step');
+    await expect.poll(() => currentLevel.evaluate((item) => {
+      const rail = item.closest('[data-testid="level-rail"]')!;
+      const railBounds = rail.getBoundingClientRect();
+      const itemBounds = item.getBoundingClientRect();
+      return itemBounds.top >= railBounds.top && itemBounds.bottom <= railBounds.bottom;
+    })).toBe(true);
+
+    await page.getByTestId('toggle-level-rail').click();
+    await expect(replay).toBeVisible();
+    await expect(page.getByTestId('story-replay-12-balance-makeover')).toHaveCount(0);
+    await expect(currentLevel).toBeInViewport();
+    await replay.click();
+    await expect(page.getByTestId('story-dialog')).toHaveAttribute('data-after-level', '11-adjustment-entries');
+    await page.keyboard.press('Escape');
+    await expect(replay).toBeFocused();
+    await expect(currentLevel).toHaveAttribute('aria-current', 'step');
+  });
 });

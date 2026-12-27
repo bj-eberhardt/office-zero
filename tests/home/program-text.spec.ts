@@ -93,6 +93,8 @@ test('moves a jump above a comment while keeping its target on INPUT', async ({ 
   const handle = jump.getByTestId('instruction-handle');
   const arrow = page.getByTestId('jump-arrow');
   await expect(comment).toHaveAttribute('data-row-position', '1');
+  // Keep the drop target clear of the sticky command palette after closing the report.
+  await comment.evaluate((row) => row.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await handle.hover();
   // Capture the drop point before the preview shifts the comment down.
   const target = (await comment.boundingBox())!;

@@ -66,6 +66,7 @@
     "a:\nINPUT\nSTORE 0\nINPUT\nADD [0]\nSTORE [0]\nOUTPUT\nINPUT\nSTORE 0\nINPUT\nADD [0]\nSTORE [0]\nOUTPUT\nINPUT\nSTORE 0\nINPUT\nADD [0]\nSTORE [0]\nOUTPUT\nINPUT\nSTORE 0\nINPUT\nADD [0]\nSTORE [0]\nOUTPUT\nINPUT\nSTORE 0\nINPUT\nADD [0]\nSTORE [0]\nOUTPUT\nJUMP a"
   ],
   "36-stamp-ring": [
+    "MEM 0 start\nMEM 4 digits\n\na:\n    INPUT\n    STORE 0\n    INPUT\n    STORE 4\nb:\nd:\n    LOAD [0]\n    OUTPUT\n    BUMP DOWN 4\n    JUMP ZERO a\n    BUMP UP 0\n    SUB 5\n    JUMP ZERO c\n    JUMP b\nc:\n    STORE 0\n    BUMP UP 0\n    JUMP d",
     "a:\nINPUT\nSTORE 0\nINPUT\nSTORE 4\nb:\nLOAD [0]\nOUTPUT\nBUMP DOWN 4\nJUMP ZERO a\nBUMP UP 0\nSUB 5\nJUMP ZERO c\nJUMP b\nc:\nBUMP DOWN 0\nBUMP DOWN 0\nBUMP DOWN 0\nJUMP b"
   ],
   "03-stamp-order": [

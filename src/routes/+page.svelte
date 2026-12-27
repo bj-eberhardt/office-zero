@@ -6,7 +6,7 @@
   import { navigating } from '$app/state';
   import Seo from '#lib/components/Seo.svelte';
   import WelcomeScreen from '#lib/components/WelcomeScreen.svelte';
-  import Archive from '@lucide/svelte/icons/archive';
+  import MessageCircle from '@lucide/svelte/icons/message-circle';
   import BookOpen from '@lucide/svelte/icons/book-open';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -60,7 +60,6 @@
     };
   };
   type StoryWindow =
-    | { mode: 'archive'; levelId: null }
     | { mode: 'prologue'; levelId: null; replay: boolean }
     | { mode: 'replay'; levelId: string }
     | { mode: 'advance'; levelId: string; nextIndex?: number };
@@ -133,6 +132,8 @@
   let debugTools: ReturnType<typeof import('#lib/debug/session').createDebugSession> | null = null;
   let activeInstructionId: string | null = null;
   let levelRail: HTMLElement;
+  let railHeading: HTMLDivElement;
+  let railItems: HTMLDivElement;
   let levelRailCollapsed = false;
   let workflowPanel: HTMLDivElement;
   let programEditor: ProgramEditor;
@@ -140,6 +141,7 @@
   let cardHeight = 0;
   let viewportHeight = 0;
   let missionHeight = 0;
+  let rightColumnHeight = 0;
   let footerHeight = 0;
   let followedScrollY: number | null = null;
   let workflowPosition: { x: number; y: number } | null = null;
@@ -484,6 +486,7 @@
 
   function toggleLevelRail() {
     levelRailCollapsed = !levelRailCollapsed;
+    void tick().then(revealCurrentLevel);
     saveProfilePreferences({ levelRailCollapsed });
   }
 
@@ -613,15 +616,21 @@
     if (!instructions) void restorePrograms(owner, initial, revision);
     void tick().then(() => {
       if (revision !== programLoadRevision) return;
-      const current = levelRail?.querySelector<HTMLElement>('[aria-current="step"]');
-      if (!current) return;
-      const rail = levelRail.getBoundingClientRect();
-      const item = current.getBoundingClientRect();
-      levelRail.scrollBy({
-        top: item.bottom > rail.bottom ? item.bottom - rail.bottom : Math.min(0, item.top - rail.top),
-        left: item.right > rail.right ? item.right - rail.right : Math.min(0, item.left - rail.left),
-        behavior: reducedMotion ? 'auto' : 'smooth'
-      });
+      revealCurrentLevel();
+    });
+  }
+
+  function revealCurrentLevel() {
+    clipRailItems();
+    const current = levelRail?.querySelector<HTMLElement>('[aria-current="step"]');
+    if (!current) return;
+    const rail = levelRail.getBoundingClientRect();
+    const visibleTop = rail.top + railHeading.offsetHeight;
+    const item = current.getBoundingClientRect();
+    levelRail.scrollBy({
+      top: item.bottom > rail.bottom ? item.bottom - rail.bottom : Math.min(0, item.top - visibleTop),
+      left: item.right > rail.right ? item.right - rail.right : Math.min(0, item.left - rail.left),
+      behavior: reducedMotion ? 'auto' : 'smooth'
     });
   }
 
@@ -743,7 +752,15 @@
   }
 
   function checkManualScroll() {
+    clipRailItems();
     if (followedScrollY !== null && window.scrollY !== followedScrollY) pauseTracking();
+  }
+
+  function clipRailItems() {
+    if (!railItems || !railHeading) return;
+    // Keep the page gradient visible while the sticky heading covers the list.
+    const overlap = railHeading.getBoundingClientRect().bottom - railItems.getBoundingClientRect().top;
+    railItems.style.setProperty('--rail-overlap', `${Math.max(0, Math.ceil(overlap))}px`);
   }
 
   async function followPlayback() {
@@ -1072,7 +1089,7 @@
 
 <svelte:document on:fullscreenchange={syncFullscreen} />
 <svelte:window bind:innerHeight={viewportHeight} on:click={unlockStoryAudio} on:popstate={restoreLanguage}
-  on:scroll={checkManualScroll} on:wheel={pauseTracking} on:touchmove={pauseTracking} />
+  on:resize={clipRailItems} on:scroll={checkManualScroll} on:wheel={pauseTracking} on:touchmove={pauseTracking} />
 
 <Seo {language} />
 
@@ -1206,8 +1223,8 @@
   {/if}
 
   <div class="workspace" bind:this={workspace} class:rail-collapsed={levelRailCollapsed} inert={selectingLevel}>
-    <aside class="level-rail" bind:this={levelRail} aria-label={t(language, 'assignments')} data-testid="level-rail">
-      <div class="rail-heading">
+    <aside class="level-rail" bind:this={levelRail} on:scroll={clipRailItems} aria-label={t(language, 'assignments')} data-testid="level-rail">
+      <div class="rail-heading" bind:this={railHeading} data-testid="level-rail-heading">
         <div class="rail-label">{t(language, 'assignments')}</div>
         <button
           class="rail-toggle"
@@ -1225,64 +1242,70 @@
           {/if}
         </button>
       </div>
-      <button
-        class="level-node prologue-node"
-        data-testid="open-campaign-prologue"
-        aria-haspopup="dialog"
-        aria-label={t(language, 'prologue')}
-        title={t(language, 'prologue')}
-        disabled={running || stepping}
-        on:click={() => { storyWindow = { mode: 'prologue', levelId: null, replay: true }; }}
-      >
-        <span class="node-number" aria-hidden="true"><ScrollText size={16} /></span>
-        <strong>{t(language, 'prologue')}</strong>
-      </button>
-      {#each campaignChapters as group (group.id)}
-        <section class="rail-chapter" data-testid={`campaign-chapter-${group.id}`} style:--chapter-accent={group.accent}>
-          <h2>{group.title[language]}</h2>
-          <div class="rail-chapter-levels">
-            {#each group.levels as { level: candidate, index } (candidate.id)}
-              {@const text = levelText(candidate, language)}
-              {@const number = String(index + 1).padStart(2, '0')}
-              {@const savedProgress = progress[candidate.id]}
-              {@const speedStar = candidate.challenge && savedProgress?.speedPassed}
-              {@const sizeStar = candidate.challenge && savedProgress?.sizePassed}
-              {@const label = [number, text.title, text.department,
-                savedProgress && t(language, 'progress.assignmentComplete'),
-                speedStar && t(language, 'progress.speedGoalMet'),
-                sizeStar && t(language, 'progress.sizeGoalMet'),
-              ].filter(Boolean).join(' · ')}
-              <button class:current-level={index === selectedLevelIndex} class="level-node" data-testid={`level-${candidate.id}`} data-order={candidate.order}
-                aria-label={label} title={label} aria-current={index === selectedLevelIndex ? 'step' : undefined}
-                disabled={!unlockedLevels[index]} on:click={() => chooseLevel(index)}>
-                <span class="node-number level-number" data-testid="level-number">
-                  {number}
-                  {#if savedProgress}
-                    <span class="level-stars" aria-hidden="true">
-                      <Star class="level-star-completion" size={11} fill="currentColor" data-testid="level-star-completion" />
-                      <Star class="level-star-speed" size={11} fill={speedStar ? 'currentColor' : 'none'} data-testid="level-star-speed" />
-                      <Star class="level-star-size" size={11} fill={sizeStar ? 'currentColor' : 'none'} data-testid="level-star-size" />
+      <div class="rail-items" bind:this={railItems}>
+        <button
+          class="level-node prologue-node"
+          data-testid="open-campaign-prologue"
+          aria-haspopup="dialog"
+          aria-label={t(language, 'prologue')}
+          title={t(language, 'prologue')}
+          disabled={running || stepping}
+          on:click={() => { storyWindow = { mode: 'prologue', levelId: null, replay: true }; }}
+        >
+          <span class="node-number" aria-hidden="true"><ScrollText size={16} /></span>
+          <strong>{t(language, 'prologue')}</strong>
+        </button>
+        {#each campaignChapters as group (group.id)}
+          <section class="rail-chapter" data-testid={`campaign-chapter-${group.id}`} style:--chapter-accent={group.accent}>
+            <h2>{group.title[language]}</h2>
+            <div class="rail-chapter-levels">
+              {#each group.levels as { level: candidate, index } (candidate.id)}
+                {@const text = levelText(candidate, language)}
+                {@const number = String(index + 1).padStart(2, '0')}
+                {@const savedProgress = progress[candidate.id]}
+                {@const speedStar = candidate.challenge && savedProgress?.speedPassed}
+                {@const sizeStar = candidate.challenge && savedProgress?.sizePassed}
+                {@const label = [number, text.title, text.department,
+                  savedProgress && t(language, 'progress.assignmentComplete'),
+                  speedStar && t(language, 'progress.speedGoalMet'),
+                  sizeStar && t(language, 'progress.sizeGoalMet'),
+                ].filter(Boolean).join(' · ')}
+                <div class="level-row">
+                  <button class:current-level={index === selectedLevelIndex} class="level-node" data-testid={`level-${candidate.id}`} data-order={candidate.order}
+                    aria-label={label} title={label} aria-current={index === selectedLevelIndex ? 'step' : undefined}
+                    disabled={!unlockedLevels[index]} on:click={() => chooseLevel(index)}>
+                    <span class="node-number level-number" data-testid="level-number">
+                      {number}
+                      {#if savedProgress}
+                        <span class="level-stars" aria-hidden="true">
+                          <Star class="level-star-completion" size={11} fill="currentColor" data-testid="level-star-completion" />
+                          <Star class="level-star-speed" size={11} fill={speedStar ? 'currentColor' : 'none'} data-testid="level-star-speed" />
+                          <Star class="level-star-size" size={11} fill={sizeStar ? 'currentColor' : 'none'} data-testid="level-star-size" />
+                        </span>
+                      {/if}
                     </span>
+                    <span><strong>{text.title}</strong><small>{text.department}</small></span>
+                  </button>
+                  {#if availableStoryIds.includes(candidate.id)}
+                    {@const replayLabel = t(language, 'storyReplay', { level: number, title: text.title })}
+                    <button
+                      class="level-replay"
+                      data-testid={`story-replay-${candidate.id}`}
+                      aria-haspopup="dialog"
+                      aria-label={replayLabel}
+                      title={replayLabel}
+                      disabled={running || stepping}
+                      on:click={() => { storyWindow = { mode: 'replay', levelId: candidate.id }; }}
+                    >
+                      <MessageCircle size={15} aria-hidden="true" />
+                    </button>
                   {/if}
-                </span>
-                <span><strong>{text.title}</strong><small>{text.department}</small></span>
-              </button>
-            {/each}
-          </div>
-        </section>
-      {/each}
-      <button
-        class="level-node story-archive-node"
-        data-testid="open-story-archive"
-        aria-haspopup="dialog"
-        aria-label={t(language, 'storyArchive')}
-        title={t(language, 'storyArchive')}
-        disabled={running || stepping}
-        on:click={() => { storyWindow = { mode: 'archive', levelId: null }; }}
-      >
-        <span class="node-number" aria-hidden="true"><Archive size={16} /></span>
-        <span><strong>{t(language, 'storyArchive')}</strong></span>
-      </button>
+                </div>
+              {/each}
+            </div>
+          </section>
+        {/each}
+      </div>
     </aside>
 
     <section class="main-column">
@@ -1426,7 +1449,8 @@
       </div>
     </section>
 
-    <aside class="right-column" class:playback={history.length > 1 && walkthroughStep === null}
+    <aside class="right-column" bind:offsetHeight={rightColumnHeight} style:--column-height={`${rightColumnHeight}px`}
+      class:playback={history.length > 1 && walkthroughStep === null}
       style:--scene-bottom={`${missionHeight + cardHeight}px`}>
       {#if !loadingProgram && !retryProgramLoad}
       {#key activeProgram.id}
@@ -1469,9 +1493,6 @@
     sceneId={storyWindow.levelId}
     replay={storyWindow.mode === 'replay'}
     prologueMode={storyWindow.mode === 'prologue' ? (storyWindow.replay ? 'replay' : 'start') : null}
-    unlockedIds={availableStoryIds}
-    onReplay={(id) => { storyWindow = { mode: 'replay', levelId: id }; }}
-    onBack={() => { storyWindow = { mode: 'archive', levelId: null }; }}
     onContinue={acknowledgeScene}
     onClose={closeStory}
   />
@@ -1480,6 +1501,7 @@
 {#if !profilesOpen && !(walkthroughPending && selectedLevelIndex === 0) && showAssignmentIntro && (introducedCommands.length || levelConfig.introHint)}
   <CommandGuide
     availableOps={introducedCommands}
+    allowIndirect={levelConfig.allowIndirect}
     {language}
     introduction
     introHint={levelConfig.introHint?.[language]}

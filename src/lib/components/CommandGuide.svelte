@@ -17,11 +17,12 @@
   const dialogId = $props.id();
   let dialog: HTMLDialogElement;
   let closeButton: HTMLButtonElement;
-  const title = $derived(t(language, hintsOnly
-    ? 'assignmentHintsTitle'
-    : introduction
-      ? (availableOps.length === 1 ? 'commandIntroTitle' : 'commandsIntroTitle')
-      : 'commandGuideTitle'));
+  const title = $derived.by(() => {
+    if (hintsOnly) return t(language, 'assignmentHintsTitle');
+    if (!introduction) return t(language, 'commandGuideTitle');
+    if (allowIndirect && !availableOps.length) return t(language, 'indirectAddressTitle');
+    return t(language, availableOps.length === 1 ? 'commandIntroTitle' : 'commandsIntroTitle');
+  });
   const commands = $derived(
     availableOps
       .map((op) => ({ op, label: labelFor(op) }))
@@ -87,7 +88,7 @@
         {/each}
       </div>
     {/if}
-    {#if allowIndirect}
+    {#if allowIndirect && !(introduction && introHint)}
       <p class="address-help" data-testid="indirect-address-help">{t(language, 'indirectAddressHelp')}</p>
     {/if}
     <dl>

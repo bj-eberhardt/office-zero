@@ -18,7 +18,7 @@ describe('UI translations', () => {
       const english = translations.en[key as keyof typeof translations.en];
       expect(german.trim(), key).not.toBe('');
       expect(english.trim(), key).not.toBe('');
-      const placeholders = (message: string) => [...new Set(message.match(/\{[a-zA-Z]\w*\}/g))].sort();
+      const placeholders = (message: string) => [...new Set(message.match(/\{[a-zA-Z]\w*}/g))].sort();
       expect(placeholders(german), key).toEqual(placeholders(english));
     }
   });

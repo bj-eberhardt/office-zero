@@ -210,7 +210,7 @@ describe('level bonus goals', () => {
     ['10-two-rates', [4, -2, 0, 1], [7, 2, 1, -4, 3, -2, 4, -1], 82, false],
     ['34-channel-codes', [2, 0, 3, 1], [2, 'R', 0, 'K', 3, 'V', 1, 'M'], 62, false],
     ['35-stock-entries', [1, 2, 3, 1, 1, 3], [12, 31, 15], 51, false],
-    ['36-stamp-ring', [3, 3, 2, 1], ['R', 'K', 'M', 'M'], 88, true],
+    ['36-stamp-ring', [3, 3, 2, 1], ['R', 'K', 'M', 'M'], 86, true],
   ] as const)('measures the reference workload for %s with %j', (id, input, expectedOutput, speed, speedPassed) => {
     const config = levels.find((level) => level.id === id);
     if (!config) throw new Error(`Missing level: ${id}`);

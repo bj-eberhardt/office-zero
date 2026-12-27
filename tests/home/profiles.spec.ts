@@ -455,10 +455,15 @@ test('preserves the first completion and independently accumulates both goals', 
 });
 
 test('requires confirmation and updates other tabs only when their profile is deleted', { tag: '@sequential' }, async ({ page, context }) => {
+  const levelId = '01-the-intake-switch';
+  await seedProfile(page, {
+    name: 'Mara',
+    additionalNames: ['Toni'],
+    selectedLevelId: levelId,
+    preferences: { reducedMotion: true },
+    programs: [{ id: 'program', levelId, instructions: [{ id: 'input', op: 'input' }], updatedAt: 1 }],
+  });
   await page.goto('/');
-  await page.getByTestId('start-game').click();
-  await createPlayer(page, 'Mara');
-  await page.getByTestId('command-input').click();
   const second = await context.newPage();
   await second.goto(page.url());
   const header = page.getByTestId('open-profiles');
@@ -469,14 +474,15 @@ test('requires confirmation and updates other tabs only when their profile is de
   await selectorTab.goto(page.url());
   await expect(selectorTab.getByTestId('open-profiles')).toHaveAttribute('data-profile-name', 'Mara');
 
+  await page.bringToFront();
   await header.click();
-  await page.getByTestId('new-profile').click();
-  await createPlayer(page, 'Toni');
+  await page.getByTestId('select-profile').and(page.locator('[data-profile-name="Toni"]')).click();
+  await page.getByTestId('prologue-action').click();
   await expect(header).toHaveAttribute('data-profile-name', 'Toni');
   await expect(otherHeader).toHaveAttribute('data-profile-name', 'Mara');
 
   await header.click();
-  const removeMara = page.getByTestId('delete-profile').first();
+  const removeMara = page.getByTestId('delete-profile').and(page.locator('[data-profile-name="Mara"]'));
   await expect(removeMara.getByTestId('delete-profile-icon')).toBeVisible();
   await removeMara.click();
   await expect(page.getByTestId('cancel-profile-deletion')).toBeFocused();
@@ -490,6 +496,7 @@ test('requires confirmation and updates other tabs only when their profile is de
   await expect(selectorTab.getByTestId('select-profile')).toHaveCount(1);
   await expect(second.getByTestId('program-editor')).toBeHidden();
 
+  await second.bringToFront();
   await second.getByTestId('select-profile').click();
   await expect(otherHeader).toHaveAttribute('data-profile-name', 'Toni');
   await otherHeader.click();

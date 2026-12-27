@@ -152,7 +152,6 @@ test.describe('story voices', () => {
     await expect(story).toBeHidden();
     expect(await audioEvents(page, 'voiceStops')).toBe(1);
 
-    await page.getByTestId('open-story-archive').click();
     await page.getByTestId('story-replay-56-closed-by-head-office').click();
     await expect(story.getByTestId('story-line')).toHaveAttribute('data-line-id', '56-closed-by-head-office.1');
     await expect.poll(() => audioEvents(page, 'voiceStarts'), { timeout: 15_000 }).toBe(2);
