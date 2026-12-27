@@ -142,7 +142,8 @@
     "a:\nINPUT\nSTORE 0\nLOAD 4\nSTORE 1\nSTORE 2\nb:\nLOAD 0\nSUB 7\nJUMP NEGATIVE c\nSTORE 0\nBUMP UP 1\nJUMP b\nc:\nLOAD 0\nSUB 6\nJUMP NEGATIVE d\nSTORE 0\nBUMP UP 2\nJUMP c\nd:\nLOAD 1\nJUMP ZERO e\nLOAD 5\nADD 5\nADD 5\nOUTPUT\nLOAD 1\nOUTPUT\nJUMP g\ne:\nLOAD 2\nJUMP ZERO f\nLOAD 5\nADD 5\nOUTPUT\nJUMP g\nf:\nLOAD 5\nOUTPUT\nJUMP h\ng:\nLOAD 2\nOUTPUT\nh:\nLOAD 0\nOUTPUT\nJUMP a"
   ],
   "32-warehouse-coordinates": [
-    "a:\nINPUT\nSTORE 0\nLOAD 4\nSTORE 1\nSTORE 2\nb:\nLOAD 0\nSUB 5\nJUMP NEGATIVE c\nSTORE 0\nBUMP UP 1\nLOAD 6\nSUB 2\nSTORE 2\nJUMP b\nc:\nLOAD 2\nJUMP ZERO d\nLOAD 3\nSUB 0\nJUMP e\nd:\nLOAD 0\ne:\nOUTPUT\nLOAD 1\nOUTPUT\nJUMP a"
+    "a:\nINPUT\nSTORE 0\nLOAD 4\nSTORE 1\nSTORE 2\nb:\nLOAD 0\nSUB 5\nJUMP NEGATIVE c\nSTORE 0\nBUMP UP 1\nLOAD 6\nSUB 2\nSTORE 2\nJUMP b\nc:\nLOAD 2\nJUMP ZERO d\nLOAD 3\nSUB 0\nJUMP e\nd:\nLOAD 0\ne:\nOUTPUT\nLOAD 1\nOUTPUT\nJUMP a",
+    "MEM 1 col\nMEM 2 row\n\nf:\n    LOAD 4\n    STORE 2\n    INPUT\n    STORE 1\n    STORE 0\nb:\n    SUB 5\n    JUMP NEGATIVE a\n    STORE 1\n    BUMP UP 2\n    LOAD 1\n    JUMP b\n    COMMENT 0 rest\n    STORE 1\n    COMMENT row\na:\n    COMMENT check if row odd\n    LOAD 2\n    SUB 6\n    JUMP ZERO c\n    LOAD 2\n    SUB 3\n    JUMP ZERO g\n    JUMP d\nc:\ng:\n    LOAD 3\n    SUB 1\n    JUMP e\nd:\n    LOAD 1\ne:\n    OUTPUT\n    LOAD 2\n    OUTPUT\n    LOAD 0\n    JUMP f\n    LOAD 0"
   ],
   "44-factor-register": [
     "a:\nINPUT\nSTORE 0\nSUB 6\nJUMP ZERO a\nLOAD 6\nADD 6\nSTORE 1\nb:\nLOAD 5\nSTORE 4\nc:\nLOAD 5\nSTORE 3\nLOAD 0\nSTORE 2\nd:\nLOAD 2\nSUB 1\nJUMP NEGATIVE f\nSTORE 2\nJUMP ZERO e\nBUMP UP 3\nJUMP d\ne:\nBUMP UP 3\nSTORE 0\nBUMP UP 4\nJUMP c\nf:\nLOAD 4\nJUMP ZERO g\nLOAD 1\nOUTPUT\nLOAD 4\nOUTPUT\ng:\nLOAD 0\nSUB 6\nJUMP ZERO a\nBUMP UP 1\nJUMP b"

@@ -90,9 +90,21 @@ test('moves a jump above a comment while keeping its target on INPUT', async ({ 
   await report.click();
   const comment = page.getByTestId('comment-row');
   const jump = page.getByTestId('program-row').last();
+  const handle = jump.getByTestId('instruction-handle');
   const arrow = page.getByTestId('jump-arrow');
   await expect(comment).toHaveAttribute('data-row-position', '1');
-  await jump.dragTo(comment, { targetPosition: { x: 8, y: 3 } });
+  await handle.hover();
+  // Capture the drop point before the preview shifts the comment down.
+  const target = (await comment.boundingBox())!;
+  const x = target.x + target.width / 2;
+  const y = target.y + target.height / 4;
+  await page.mouse.down();
+  await page.mouse.move(x, y, { steps: 8 });
+  await page.mouse.move(x + 1, y);
+  const preview = page.getByTestId('drop-preview');
+  await expect(preview).toHaveAttribute('data-op', 'jumpZero');
+  await expect(preview).toHaveAttribute('data-line', '2');
+  await page.mouse.up();
   await expect(jump).toHaveAttribute('data-row-position', '1');
   await expect(comment).toHaveAttribute('data-row-position', '2');
   await expect(arrow).toHaveAttribute('data-target-line', '1');
@@ -103,7 +115,7 @@ test('moves a jump above a comment while keeping its target on INPUT', async ({ 
   await expect(comment).toHaveAttribute('data-row-position', '1');
   await page.getByTestId('program-redo').click();
   await expect(comment).toHaveAttribute('data-row-position', '2');
-  await jump.getByTestId('instruction-handle').press('ArrowDown');
+  await handle.press('ArrowDown');
   await expect(comment).toHaveAttribute('data-row-position', '1');
   await expect(arrow).toHaveAttribute('data-target-line', '1');
 });

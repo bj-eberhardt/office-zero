@@ -157,6 +157,8 @@ test('explains why the warehouse speed score differs from the visible run', asyn
   const result = page.getByTestId('success-dialog');
   await expect(result.getByTestId('visible-run-steps')).toHaveAttribute('data-steps', '109');
   await expect(result.getByTestId('challenge-speed')).toHaveAttribute('data-count', '491');
+  await expect(result.getByTestId('challenge-speed')).toHaveAttribute('data-target', '471');
+  await expect(result.getByTestId('challenge-speed')).toHaveAttribute('data-passed', 'false');
   await expect(result.getByTestId('speed-test-calculation')).toBeVisible();
   await expect(result.getByTestId('speed-test-calculation')).toContainText('145 + 346 = 491');
   await result.getByTestId('close-success-dialog').click();
