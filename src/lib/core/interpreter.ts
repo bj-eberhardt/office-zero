@@ -181,7 +181,10 @@ export function step(program: Program, state: MachineState): { state: MachineSta
       const calculation = applyArithmetic(instruction.op, hands, operand, state.pc);
       if (isSimulationError(calculation)) return fail(calculation);
       next.hands = calculation;
-      events.push({ type: 'arithmeticPerformed', operation: instruction.op, address, left: hands, right: operand, result: next.hands });
+      events.push(
+        { type: 'workerMoved', target: `memory-${address}` },
+        { type: 'arithmeticPerformed', operation: instruction.op, address, left: hands, right: operand, result: next.hands },
+      );
       advance();
       break;
     }

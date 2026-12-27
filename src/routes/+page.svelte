@@ -1049,7 +1049,7 @@
           <span class="status-pill">
             <span class="status-dot" aria-hidden="true"></span>
             <span class="header-level-name" data-testid="header-level-name" title={displayLevel.title}>
-              {String(level.order).padStart(2, '0')} Â· {displayLevel.title}
+              {String(level.order).padStart(2, '0')} · {displayLevel.title}
             </span>
           </span>
           {#if activeProfile}
@@ -1208,7 +1208,7 @@
                 savedProgress && t(language, 'progress.assignmentComplete'),
                 speedStar && t(language, 'progress.speedGoalMet'),
                 sizeStar && t(language, 'progress.sizeGoalMet'),
-              ].filter(Boolean).join(' Â· ')}
+              ].filter(Boolean).join(' · ')}
               <button class:current-level={index === selectedLevelIndex} class="level-node" data-testid={`level-${candidate.id}`} data-order={candidate.order}
                 aria-label={label} title={label} aria-current={index === selectedLevelIndex ? 'step' : undefined}
                 disabled={!unlockedLevels[index]} on:click={() => chooseLevel(index)}>
@@ -1276,7 +1276,7 @@
                   <div>
                     <dt>{t(language, 'progress.commands')}</dt>
                     <dd data-testid="saved-size-goal">
-                      <span class="progress-ratio" data-testid="best-size">{currentProgress?.bestSize ?? 'â€”'}/{level.challenge.size}</span>
+                      <span class="progress-ratio" data-testid="best-size">{currentProgress?.bestSize ?? '—'}/{level.challenge.size}</span>
                       <GoalStatus {language} passed={currentProgress?.sizePassed ?? false} />
                     </dd>
                   </div>
@@ -1289,7 +1289,7 @@
                     </dt>
                     <dd data-testid="saved-speed-goal">
                       <span class="progress-ratio" data-testid="best-speed" data-steps={currentProgress?.bestSpeed} data-target={level.challenge.speed}>
-                        {t(language, 'speedTestScore', { steps: currentProgress?.bestSpeed ?? 'â€”', limit: level.challenge.speed })}
+                        {t(language, 'speedTestScore', { steps: currentProgress?.bestSpeed ?? '—', limit: level.challenge.speed })}
                       </span>
                       <GoalStatus {language} passed={currentProgress?.speedPassed ?? false} />
                     </dd>
@@ -1341,9 +1341,9 @@
               onPlaybackAction={handlePlaybackAction}
               onSpeedChange={changePlaybackSpeed}
             />
-            <button class="secondary-button" data-testid="previous-step" on:click={stepBack} disabled={position === 0 || stepping}>|â—‚ {t(language, 'previousStep')}</button>
-            <button class="secondary-button" data-testid="step-program" data-walkthrough-anchor="step" bind:this={stepButton} on:click={stepProgram} disabled={!canStep}>â–¸| {t(language, 'step')}</button>
-            <button class="secondary-button" data-testid="reset-program" on:click={resetRun}>â†º {t(language, 'reset')}</button>
+            <button class="secondary-button" data-testid="previous-step" on:click={stepBack} disabled={position === 0 || stepping}>|◂ {t(language, 'previousStep')}</button>
+            <button class="secondary-button" data-testid="step-program" data-walkthrough-anchor="step" bind:this={stepButton} on:click={stepProgram} disabled={!canStep}>▸| {t(language, 'step')}</button>
+            <button class="secondary-button" data-testid="reset-program" on:click={resetRun}>↺ {t(language, 'reset')}</button>
             {#if levelConfig.testPlan}
               <button class="secondary-button" data-testid="new-packages" on:click={newPackages} disabled={walkthroughPractice !== null}>{t(language, 'newPackages')}</button>
             {/if}
@@ -1451,7 +1451,7 @@
     {level}
     {language}
     nextLevelPreview={selectedLevelIndex < levels.length - 1
-      ? { id: levels[selectedLevelIndex + 1].id, title: `${String(selectedLevelIndex + 2).padStart(2, '0')} Â· ${levelText(levels[selectedLevelIndex + 1], language).title}` }
+      ? { id: levels[selectedLevelIndex + 1].id, title: `${String(selectedLevelIndex + 2).padStart(2, '0')} · ${levelText(levels[selectedLevelIndex + 1], language).title}` }
       : null}
     nextLevelLabel={t(language, debugBuild && debugTools ? 'nextLevel' : 'nextUnlocked')}
     continueLabel={t(language, selectedLevelIndex === levels.length - 1

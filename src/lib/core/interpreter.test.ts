@@ -21,6 +21,7 @@ describe('Office Zero interpreter', () => {
 
     expect(calculation.events.slice(1)).toEqual([
       { type: 'memoryAddressResolved', source: 0, target: 2 },
+      { type: 'workerMoved', target: 'memory-2' },
       { type: 'arithmeticPerformed', operation: op, address: 2, left: pickedUp.state.hands, right: initial.memory[2], result: { kind: 'number', value: result } },
     ]);
     expect(calculation.state.hands?.value).toBe(result);

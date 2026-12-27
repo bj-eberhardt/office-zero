@@ -10,6 +10,9 @@ test('keeps the stage, playback controls and file note in the same card', async 
   await page.getByTestId('step-program').click();
 
   const card = page.getByTestId('scene-card');
+  await expect(page.getByTestId('previous-step')).toHaveText(/^\|◂\s/);
+  await expect(page.getByTestId('step-program')).toHaveText(/^▸\|\s/);
+  await expect(page.getByTestId('reset-program')).toHaveText(/^↺\s/);
   const stage = card.getByTestId('office-stage');
   const run = card.getByTestId('run-program');
   const timeline = card.getByTestId('playback-timeline');

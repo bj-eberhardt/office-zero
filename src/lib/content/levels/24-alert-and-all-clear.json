@@ -16,6 +16,20 @@
     }
   },
   "legacy": false,
+  "additionalHints": [
+    {
+      "de": "Die 0 zählt zur sicheren Seite. Von −3 auf −1 bleibt der Alarm an. Erst der Schritt von −1 auf 0 löst Entwarnung aus. Gib dann die 0 aus.",
+      "en": "Zero is on the safe side. Going from −3 to −1 keeps the alert active. Only the step from −1 to 0 gives the all clear. Output 0 then."
+    },
+    {
+      "de": "Speichere den neuen Saldo vor der Ausgabe auf Feld 0. Für die nächste Buchung fehlt dir noch eine Information: War der letzte Saldo negativ?",
+      "en": "Store the new balance in slot 0 before sending it to OUTPUT. For the next transaction, you need one more piece of information: Was the last balance negative?"
+    },
+    {
+      "de": "Nutze zwei Schleifen, eine für jede Seite der Null. Starte in der Schleife für Salden ab 0. Wechsle nur dann die Schleife, wenn du einen Saldo ausgibst.",
+      "en": "Use two loops, one for each side of zero. Start in the loop for balances of 0 or more. Switch loops only when you output a balance."
+    }
+  ],
   "facts": [],
   "availableOps": ["input", "output", "store", "add", "jump", "jumpNegative"],
   "unlocks": [],
