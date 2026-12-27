@@ -44,6 +44,17 @@
   let dropIndex: number | null = null;
   let dropMidpoints: number[] = [];
   let list: HTMLDivElement;
+  let palette: HTMLDivElement;
+
+  export function revealCurrentInstruction() {
+    const row = list.querySelector('[aria-current="step"]');
+    if (!row) return;
+    const bounds = row.getBoundingClientRect();
+    const top = palette.getBoundingClientRect().bottom + 12;
+    if (bounds.top < top || bounds.bottom > window.innerHeight) {
+      window.scrollBy(0, bounds.top - top - 48);
+    }
+  }
   let jumpConnections: JumpConnections;
   let workflowMinimized = false;
   $: if (walkthroughActive) workflowMinimized = false;
@@ -432,7 +443,7 @@
     inert={workflowMinimized}
   >
     <div class="workflow-content-inner">
-      <div class="command-palette" role="group" aria-label={t(language, 'commands')}>
+      <div class="command-palette" bind:this={palette} data-testid="command-palette" role="group" aria-label={t(language, 'commands')}>
       <div class="command-buttons">
         {#each availableOps as op}
           <button class="command-chip" data-testid={`command-${op}`} data-walkthrough-anchor={op} draggable="true" on:dragstart={(event) => startDrag(event, { kind: 'new-command', op })} on:dragend={clearDrag} on:click={() => add(op)} title={descriptionFor(language, op)}>
@@ -684,6 +695,10 @@
     border-radius: 5px;
     font: .65rem 'DM Mono', monospace;
     cursor: grab;
+  }
+  @media (min-width: 1181px) {
+    .command-palette { top: 8px; background: #1b2929; box-shadow: 0 0 0 8px #1b2929; }
+    .program-list :focus-visible { scroll-margin-top: 100px; }
   }
   .command-chip:hover { color: #162123; background: var(--mint); }
   .program-list { position: relative; min-height: 130px; padding: 5px; background: #121d1e; border-radius: 8px; }

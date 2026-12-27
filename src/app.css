@@ -109,6 +109,28 @@ h2 { font-size: 1.23rem; }
 .scene-card { border: 1px solid var(--line); border-top-color: var(--chapter-accent, var(--line)); border-radius: 14px; background: #162123; box-shadow: 0 20px 60px #07101166; }
 .scene-card > .office-stage { overflow: hidden; border-radius: 13px 13px 0 0; }
 .scene-controls { padding: 12px; border-top: 1px solid var(--line); }
+@media (min-width: 1181px) {
+  .scene-card {
+    position: sticky;
+    top: min(12px, 100dvh - var(--card-height) - 12px);
+  }
+  .scene-card > .office-stage {
+    /* Preserve the 1200 x 580 desktop canvas and center it when height is limited. */
+    /* Leave room for the shell padding and privacy link at the end of the page. */
+    width: min(100%, max(620px, (100dvh - var(--footer-height) - 86px) * 1200 / 580));
+    margin-inline: auto;
+  }
+  .scene-footer.controls-only {
+    position: sticky;
+    bottom: 12px;
+    background: #162123;
+    border-radius: 0 0 13px 13px;
+  }
+  .right-column.playback {
+    /* Keep the first instructions below the pinned palette when revealing the controls. */
+    padding-top: max(0px, var(--scene-bottom) - 100dvh + 96px);
+  }
+}
 .scene-card.arrival { animation: office-arrival .28s ease-out both; }
 @keyframes office-arrival { from { opacity: .35; } to { opacity: 1; } }
 .office-stage canvas { display: block; width: 100%; height: 100%; }

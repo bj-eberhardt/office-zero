@@ -135,6 +135,13 @@
   let levelRail: HTMLElement;
   let levelRailCollapsed = false;
   let workflowPanel: HTMLDivElement;
+  let programEditor: ProgramEditor;
+  let sceneCard: HTMLDivElement;
+  let cardHeight = 0;
+  let viewportHeight = 0;
+  let missionHeight = 0;
+  let footerHeight = 0;
+  let followedScrollY: number | null = null;
   let workflowPosition: { x: number; y: number } | null = null;
   let workflowDrag: { pointerId: number; pointerX: number; pointerY: number; panelX: number; panelY: number } | null = null;
 
@@ -666,6 +673,7 @@
   }
 
   function handlePlaybackAction() {
+    if (!running || paused) void followPlayback();
     if (running) paused = !paused;
     else {
       resultTrigger = runButton;
@@ -721,12 +729,37 @@
     if (running && frame !== undefined) position = frame;
   }
 
-  function highlightInstruction(instructionId: string) {
+  function pauseTracking() {
+    followedScrollY = null;
+  }
+
+  function checkManualScroll() {
+    if (followedScrollY !== null && window.scrollY !== followedScrollY) pauseTracking();
+  }
+
+  async function followPlayback() {
+    if (!window.matchMedia('(min-width: 1181px)').matches || walkthroughStep !== null) return;
+    followedScrollY = window.scrollY;
+    await tick();
+    if (followedScrollY === null) return;
+    const card = sceneCard.getBoundingClientRect();
+    if (card.bottom > window.innerHeight && card.height <= window.innerHeight) {
+      window.scrollBy(0, card.bottom - window.innerHeight + 12);
+      followedScrollY = window.scrollY;
+    }
+  }
+
+  async function highlightInstruction(instructionId: string) {
     activeInstructionId = instructionId;
+    await tick();
+    if (followedScrollY === null || !window.matchMedia('(min-width: 1181px)').matches) return;
+    programEditor?.revealCurrentInstruction();
+    followedScrollY = window.scrollY;
   }
 
   function stepProgram() {
     if (!canStep) return;
+    void followPlayback();
     resultTrigger = stepButton;
     if (paused) seekTo(position);
     playTone('step');
@@ -1029,7 +1062,8 @@
 </script>
 
 <svelte:document on:fullscreenchange={syncFullscreen} />
-<svelte:window on:click={unlockStoryAudio} on:popstate={restoreLanguage} />
+<svelte:window bind:innerHeight={viewportHeight} on:click={unlockStoryAudio} on:popstate={restoreLanguage}
+  on:scroll={checkManualScroll} on:wheel={pauseTracking} on:touchmove={pauseTracking} />
 
 <Seo {language} />
 
@@ -1243,7 +1277,7 @@
     </aside>
 
     <section class="main-column">
-      <div class="mission-card">
+      <div class="mission-card" bind:offsetHeight={missionHeight}>
         <div class="mission-summary">
           <span class="eyebrow">{t(language, 'mission')} {String(level.order).padStart(2, '0')} / {displayLevel.department}</span>
           <h1 bind:this={missionHeading} tabindex="-1" data-testid="current-mission" data-level-id={level.id} data-legacy={level.legacy ?? false}>{displayLevel.title}</h1>
@@ -1317,7 +1351,8 @@
         </div>
       </div>
 
-      <div class="scene-card" data-testid="scene-card" class:arrival={arrival && !reducedMotion} style:--chapter-accent={chapter.accent}>
+      <div class="scene-card" data-testid="scene-card" class:arrival={arrival && !reducedMotion} style:--chapter-accent={chapter.accent}
+        bind:this={sceneCard} bind:offsetHeight={cardHeight} style:--card-height={`${cardHeight}px`} style:--footer-height={`${footerHeight}px`}>
         {#key `${activeProfile?.id ?? 'preview'}-${level.id}-${roundSeed}-${compactOffice}`}
           <OfficeScene
             compact={compactOffice}
@@ -1330,53 +1365,56 @@
             onPlaybackComplete={finishPlayback} onEventPlayed={trackPlayback} onInstructionStarted={highlightInstruction}
           />
         {/key}
-        <div class="scene-controls">
-          <div class="transport-bar">
-            <PlaybackSplitButton
-              {language}
-              action={running && !paused ? 'pause' : paused || canResumeFromPosition ? 'resume' : 'run'}
-              disabled={walkthroughPractice !== null || stepping || loadingProgram || Boolean(retryProgramLoad)}
-              speed={playbackSpeed}
-              bind:primaryButton={runButton}
-              onPlaybackAction={handlePlaybackAction}
-              onSpeedChange={changePlaybackSpeed}
-            />
-            <button class="secondary-button" data-testid="previous-step" on:click={stepBack} disabled={position === 0 || stepping}>|◂ {t(language, 'previousStep')}</button>
-            <button class="secondary-button" data-testid="step-program" data-walkthrough-anchor="step" bind:this={stepButton} on:click={stepProgram} disabled={!canStep}>▸| {t(language, 'step')}</button>
-            <button class="secondary-button" data-testid="reset-program" on:click={resetRun}>↺ {t(language, 'reset')}</button>
-            {#if levelConfig.testPlan}
-              <button class="secondary-button" data-testid="new-packages" on:click={newPackages} disabled={walkthroughPractice !== null}>{t(language, 'newPackages')}</button>
-            {/if}
-          </div>
-          {#if playbackStepLimit}
-            {@const stepLimitMessage = playbackStepLimit === 'visible' ? 'playbackVisibleStepLimit' : 'playbackHiddenStepLimit'}
-            <div class="playback-warning">
-              <p class="error-copy" role="alert" data-testid="playback-step-limit" data-test-scope={playbackStepLimit} data-message-id={stepLimitMessage}>
-                {t(language, stepLimitMessage)}
-              </p>
-              {#if playbackStepLimit === 'visible' && position < history.length - 1}
-                <button type="button" class="secondary-button" data-testid="playback-final-state" on:click={showFinalState}>
-                  {t(language, 'showFinalState')}
-                </button>
+        <div class="scene-footer" class:controls-only={cardHeight + 24 > viewportHeight} bind:offsetHeight={footerHeight}>
+          <div class="scene-controls">
+            <div class="transport-bar">
+              <PlaybackSplitButton
+                {language}
+                action={running && !paused ? 'pause' : paused || canResumeFromPosition ? 'resume' : 'run'}
+                disabled={walkthroughPractice !== null || stepping || loadingProgram || Boolean(retryProgramLoad)}
+                speed={playbackSpeed}
+                bind:primaryButton={runButton}
+                onPlaybackAction={handlePlaybackAction}
+                onSpeedChange={changePlaybackSpeed}
+              />
+              <button class="secondary-button" data-testid="previous-step" on:click={stepBack} disabled={position === 0 || stepping}>|◂ {t(language, 'previousStep')}</button>
+              <button class="secondary-button" data-testid="step-program" data-walkthrough-anchor="step" bind:this={stepButton} on:click={stepProgram} disabled={!canStep}>▸| {t(language, 'step')}</button>
+              <button class="secondary-button" data-testid="reset-program" on:click={resetRun}>↺ {t(language, 'reset')}</button>
+              {#if levelConfig.testPlan}
+                <button class="secondary-button" data-testid="new-packages" on:click={newPackages} disabled={walkthroughPractice !== null}>{t(language, 'newPackages')}</button>
               {/if}
             </div>
-          {/if}
-          {#if history.length > 1}
-            {@const current = history[position]?.state.steps ?? 0}
-            {@const total = history[history.length - 1].state.steps}
-            <label class="timeline">
-              <span>{t(language, 'timeline')}</span>
-              <input type="range" min="0" max={history.length - 1} step="1" value={position} on:input={seek} bind:this={playbackTimeline}
-                aria-label={t(language, 'timeline')} aria-valuetext={t(language, 'timelineSteps', { current, total })} data-testid="playback-timeline" />
-              <span aria-hidden="true" data-testid="playback-step-count" data-steps={current}>{current} / {total}</span>
-            </label>
-          {/if}
+            {#if playbackStepLimit}
+              {@const stepLimitMessage = playbackStepLimit === 'visible' ? 'playbackVisibleStepLimit' : 'playbackHiddenStepLimit'}
+              <div class="playback-warning">
+                <p class="error-copy" role="alert" data-testid="playback-step-limit" data-test-scope={playbackStepLimit} data-message-id={stepLimitMessage}>
+                  {t(language, stepLimitMessage)}
+                </p>
+                {#if playbackStepLimit === 'visible' && position < history.length - 1}
+                  <button type="button" class="secondary-button" data-testid="playback-final-state" on:click={showFinalState}>
+                    {t(language, 'showFinalState')}
+                  </button>
+                {/if}
+              </div>
+            {/if}
+            {#if history.length > 1}
+              {@const current = history[position]?.state.steps ?? 0}
+              {@const total = history[history.length - 1].state.steps}
+              <label class="timeline">
+                <span>{t(language, 'timeline')}</span>
+                <input type="range" min="0" max={history.length - 1} step="1" value={position} on:input={seek} bind:this={playbackTimeline}
+                  aria-label={t(language, 'timeline')} aria-valuetext={t(language, 'timelineSteps', { current, total })} data-testid="playback-timeline" />
+                <span aria-hidden="true" data-testid="playback-step-count" data-steps={current}>{current} / {total}</span>
+              </label>
+            {/if}
+          </div>
+          <ChapterMotif {chapter} {language} completed={completedLevels} />
         </div>
-        <ChapterMotif {chapter} {language} completed={completedLevels} />
       </div>
     </section>
 
-    <aside class="right-column">
+    <aside class="right-column" class:playback={history.length > 1 && walkthroughStep === null}
+      style:--scene-bottom={`${missionHeight + cardHeight}px`}>
       {#if !loadingProgram && !retryProgramLoad}
       {#key activeProgram.id}
         <div
@@ -1388,7 +1426,7 @@
           style:left={workflowPosition ? `${workflowPosition.x}px` : undefined}
           style:top={workflowPosition ? `${workflowPosition.y}px` : undefined}
         >
-          <ProgramEditor program={activeProgram} availableOps={level.availableOps} memorySlots={level.memorySlots} warehouseGrid={level.warehouseGrid} allowIndirect={level.allowIndirect} {activeInstructionId} onChange={updateProgram} onDialogDismiss={showResultWhenReady} onWorkflowPointerDown={startWorkflowDrag} onWorkflowPointerMove={moveWorkflowPanel} onWorkflowPointerUp={stopWorkflowDrag} onWorkflowKeyDown={nudgeWorkflowPanel} {language} {reducedMotion} walkthroughActive={walkthroughStep !== null}
+          <ProgramEditor bind:this={programEditor} program={activeProgram} availableOps={level.availableOps} memorySlots={level.memorySlots} warehouseGrid={level.warehouseGrid} allowIndirect={level.allowIndirect} {activeInstructionId} onChange={updateProgram} onDialogDismiss={showResultWhenReady} onWorkflowPointerDown={startWorkflowDrag} onWorkflowPointerMove={moveWorkflowPanel} onWorkflowPointerUp={stopWorkflowDrag} onWorkflowKeyDown={nudgeWorkflowPanel} {language} {reducedMotion} walkthroughActive={walkthroughStep !== null}
             practiceInstruction={walkthroughStep === 'insert' || walkthroughStep === 'execute' ? walkthroughInstruction : undefined} />
         </div>
         <ControlReport program={activeProgram} {level} {result} {failure} {language} onApply={applySource} />
