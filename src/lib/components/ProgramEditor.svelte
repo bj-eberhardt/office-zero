@@ -14,7 +14,7 @@
   import { descriptionFor, labelFor, t } from '#lib/content/i18n';
   import type { WalkthroughInstruction } from '#lib/content/walkthroughExercise';
   import CommandGuide from './CommandGuide.svelte';
-  import { trapDialogTab } from './dialogFocus';
+  import TextEditDialog from './TextEditDialog.svelte';
   import JumpConnections from './JumpConnections.svelte';
   import { jumpColor } from './jumpColors';
   import MemorySlotPicker from './MemorySlotPicker.svelte';
@@ -61,9 +61,6 @@
   let copyStatus: 'copying' | 'programCopied' | 'programCopyFailed' | null = null;
   let copyFeedbackTimer: ReturnType<typeof setTimeout>;
   let commentEditor: { comment: ProgramComment; slot?: number; trigger: HTMLButtonElement } | null = null;
-  let commentDraft = '';
-  let commentDialog: HTMLDialogElement;
-  let commentTextarea: HTMLTextAreaElement;
   let addCommentButton: HTMLButtonElement;
   let editorHeading: HTMLHeadingElement;
   $: undoStack = program.editHistory?.undo ?? [];
@@ -84,15 +81,22 @@
     return typeof operand === 'number' ? operand : memorySlots[0];
   }
 
-  function snapshot(instructions = program.instructions, comments = programComments): ProgramSnapshot {
+  function snapshot(): ProgramSnapshot {
     return {
-      instructions: instructions.map((instruction) => ({ ...instruction })),
-      comments: comments.map((comment) => ({ ...comment })),
+      instructions: program.instructions,
+      memoryNames: program.memoryNames,
+      comments: programComments,
     };
   }
 
-  function applyEdit(instructions: Instruction[], comments: ProgramComment[], undo: ProgramSnapshot[], redo: ProgramSnapshot[]) {
-    onChange({ ...program, instructions, comments, editHistory: { undo, redo }, updatedAt: Date.now() });
+  function applyEdit(
+    instructions: Instruction[],
+    comments: ProgramComment[],
+    undo: ProgramSnapshot[],
+    redo: ProgramSnapshot[],
+    memoryNames = program.memoryNames,
+  ) {
+    onChange({ ...program, instructions, comments, memoryNames, editHistory: { undo, redo }, updatedAt: Date.now() });
   }
 
   function commit(instructions: Instruction[], comments = programComments) {
@@ -196,7 +200,7 @@
     clearTimeout(copyFeedbackTimer);
     copyStatus = 'copying';
     try {
-      await navigator.clipboard.writeText(serializeProgramText(program.instructions, programComments));
+      await navigator.clipboard.writeText(serializeProgramText(program.instructions, programComments, program.memoryNames));
     } catch {
       if (copyStatus === 'copying') copyStatus = 'programCopyFailed';
       return;
@@ -213,20 +217,13 @@
     commit(labelledInstructions.map((item) => item.id === id ? { ...item, operand } : item));
   }
 
-  async function openComment(comment: ProgramComment, trigger: HTMLButtonElement, slot?: number) {
-    const editor = { comment, trigger, slot };
-    commentEditor = editor;
-    commentDraft = Array.from(comment.text).slice(0, commentLimit).join('');
-    await tick();
-    if (commentEditor !== editor || !commentDialog?.isConnected || commentDialog.open) return;
-    commentDialog.showModal();
-    commentTextarea.focus();
+  function openComment(comment: ProgramComment, trigger: HTMLButtonElement, slot?: number) {
+    commentEditor = { comment, trigger, slot };
   }
 
   async function dismissComment() {
     if (!commentEditor) return;
     const { comment, trigger } = commentEditor;
-    commentDialog.close();
     commentEditor = null;
     await tick();
     if (!editorHeading?.isConnected || commentEditor) return;
@@ -242,7 +239,7 @@
     applyEdit(program.instructions, comments, [...undoStack, snapshot()], []);
   }
 
-  function saveComment() {
+  function saveComment(commentDraft: string) {
     if (!commentEditor || !commentDraft.trim()) return;
     const { comment, slot } = commentEditor;
     if (slot !== undefined) {
@@ -265,19 +262,19 @@
   }
 
   function addComment(slot = baseRows.length) {
-    void openComment({ id: crypto.randomUUID(), text: '' }, addCommentButton, slot);
+    openComment({ id: crypto.randomUUID(), text: '' }, addCommentButton, slot);
   }
 
   function undo() {
     const previous = undoStack.at(-1);
     if (!previous) return;
-    applyEdit(previous.instructions, previous.comments, undoStack.slice(0, -1), [...redoStack, snapshot()]);
+    applyEdit(previous.instructions, previous.comments, undoStack.slice(0, -1), [...redoStack, snapshot()], previous.memoryNames ?? {});
   }
 
   function redo() {
     const next = redoStack.at(-1);
     if (!next) return;
-    applyEdit(next.instructions, next.comments, [...undoStack, snapshot()], redoStack.slice(0, -1));
+    applyEdit(next.instructions, next.comments, [...undoStack, snapshot()], redoStack.slice(0, -1), next.memoryNames ?? {});
   }
 
   function moveLine(source: number, slot: number) {
@@ -379,11 +376,6 @@
     moveLine(index, event.key === 'ArrowUp' ? index - 1 : index + 2);
   }
 
-  function updateCommentDraft(event: Event) {
-    const textarea = event.currentTarget as HTMLTextAreaElement;
-    commentDraft = Array.from(textarea.value.replace(/[\r\n]+/g, ' ')).slice(0, commentLimit).join('');
-    textarea.value = commentDraft;
-  }
 </script>
 
 <section class="editor-panel" class:minimized={workflowMinimized} class:reduced={reducedMotion} data-testid="program-editor" aria-labelledby="editor-title">
@@ -603,7 +595,7 @@
         title={t(language, 'copyProgram')}
         aria-busy={copyStatus === 'copying'}
         on:click={copyProgram}
-        disabled={!program.instructions.length && !programComments.length}
+        disabled={!program.instructions.length && !programComments.length && !Object.keys(program.memoryNames ?? {}).length}
       >
         {#if copyStatus === 'programCopied'}
           <Check size={16} aria-hidden="true" />
@@ -618,35 +610,15 @@
 </section>
 
 {#if commentEditor}
-  <dialog
-    bind:this={commentDialog}
-    class="comment-dialog"
-    data-testid="comment-dialog"
-    aria-labelledby="comment-dialog-title"
-    on:cancel|preventDefault={dismissComment}
-    on:keydown={trapDialogTab}
-  >
-    <h2 id="comment-dialog-title">{t(language, 'editComment')}</h2>
-    <textarea
-      bind:this={commentTextarea}
-      data-testid="comment-dialog-textarea"
-      aria-label={t(language, 'editComment')}
-      placeholder={t(language, 'commentPlaceholder')}
-      rows="6"
-      value={commentDraft}
-      on:input={updateCommentDraft}
-    ></textarea>
-    <div class="comment-character-count" data-testid="comment-character-count">
-      {t(language, 'commentCharacterCount', { count: Array.from(commentDraft).length, limit: commentLimit })}
-    </div>
-    <div class="comment-dialog-actions">
-      {#if commentEditor.slot === undefined}
-        <button type="button" class="secondary-button" data-testid="delete-comment" on:click={removeComment}>{t(language, 'removeComment')}</button>
-      {/if}
-      <button type="button" class="secondary-button" data-testid="cancel-comment" on:click={dismissComment}>{t(language, 'cancelComment')}</button>
-      <button type="button" class="primary-button" data-testid="save-comment" disabled={!commentDraft.trim()} on:click={saveComment}>{t(language, 'saveComment')}</button>
-    </div>
-  </dialog>
+  <TextEditDialog
+    {language}
+    title={t(language, 'editComment')}
+    initial={commentEditor.comment.text}
+    limit={commentLimit}
+    onSave={saveComment}
+    onCancel={dismissComment}
+    onRemove={commentEditor.slot === undefined ? removeComment : undefined}
+  />
 {/if}
 
 <style>
@@ -798,35 +770,6 @@
   }
   .comment-display:hover { color: var(--cream); }
   .comment-preview { flex: 1; color: #b8c8c0; font: .7rem 'DM Mono', monospace; }
-  .comment-dialog::backdrop { background: rgb(5 12 13 / 78%); }
-  .comment-dialog {
-    box-sizing: border-box;
-    margin: auto;
-    max-height: calc(100dvh - 40px);
-    width: min(520px, calc(100% - 40px));
-    padding: 22px;
-    color: var(--cream);
-    background: #1c2a29;
-    border: 1px solid #52645d;
-    border-radius: 12px;
-    box-shadow: 0 18px 70px rgb(0 0 0 / 55%);
-    overflow: auto;
-  }
-  .comment-dialog h2 { margin: 0 0 12px; font-size: 1.15rem; }
-  .comment-dialog textarea {
-    box-sizing: border-box;
-    width: 100%;
-    min-height: 150px;
-    padding: 10px;
-    color: var(--ink);
-    background: #121d1e;
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    font: .85rem/1.5 ui-monospace, monospace;
-    resize: vertical;
-  }
-  .comment-character-count { margin-top: 5px; color: var(--muted); font: .68rem 'DM Mono', monospace; text-align: right; }
-  .comment-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 14px; }
   .preview-operand {
     width: 66px;
     padding: 4px 7px;

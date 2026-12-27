@@ -50,7 +50,10 @@ export interface ProgramComment {
   beforeInstructionId?: string;
 }
 
+export type MemoryNames = Record<number, string>;
+
 export interface ProgramSnapshot {
+  memoryNames?: MemoryNames;
   instructions: Instruction[];
   comments: ProgramComment[];
 }
@@ -60,6 +63,7 @@ export interface Program {
   levelId: string;
   instructions: Instruction[];
   comments?: ProgramComment[];
+  memoryNames?: MemoryNames;
   editHistory?: { undo: ProgramSnapshot[]; redo: ProgramSnapshot[] };
   updatedAt: number;
 }

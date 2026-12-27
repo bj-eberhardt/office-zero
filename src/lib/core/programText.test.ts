@@ -6,6 +6,26 @@ import type { Instruction, OpCode, ProgramComment } from './types';
 const ops: OpCode[] = ['input', 'output', 'store', 'load', 'add', 'sub', 'jump', 'jumpZero', 'jumpNegative', 'bumpUp', 'bumpDown', 'mod', 'jumpEmpty'];
 
 describe('Office Zero program text', () => {
+  it('round-trips memory names independently of executable rows', () => {
+    const parsed = parseProgramText('MEM 5 Zähler\nLOAD 2\nMEM 2  a -- b  ', ops, { memorySlots: [2, 5] });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.instructions).toHaveLength(1);
+    const source = serializeProgramText(parsed.instructions, parsed.comments, parsed.memoryNames);
+    expect(source).toContain('MEM 2 a -- b\nMEM 5 Zähler\n\n    LOAD 2');
+    expect(parseProgramText(source, ops)).toMatchObject({ memoryNames: { 2: 'a -- b', 5: 'Zähler' } });
+  });
+
+  it.each([
+    ['MEM 3 x', 'invalid-operand'],
+    ['MEM 2', 'missing-name'],
+    ['MEM 2 abcdefg', 'long-name'],
+    ['MEM 2 x\nMEM 02 y', 'duplicate-address'],
+  ])('reports invalid metadata in %s', (source, code) => {
+    const result = parseProgramText(source, ops, { memorySlots: [2] });
+    expect(result).toEqual({ ok: false, error: { code, line: source.split('\n').length } });
+  });
+
   it('round-trips direct and indirect addresses with jump labels', () => {
     const source = 'a:\nINPUT\nSTORE 0\nLOAD [0]\nADD [1]\nSUB [1]\nBUMP UP [0]\nBUMP DOWN [0]\nSTORE [1]\nMOD [1]\nJUMP EMPTY a\nJUMP a';
     const parsed = parseProgramText(source, ops, { allowIndirect: true, memorySlots: [0, 1] });

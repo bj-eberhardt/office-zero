@@ -2,17 +2,24 @@
   import { onMount, tick } from 'svelte';
   import { AlphaFilter, Application, Container, Graphics, Text, type Ticker } from 'pixi.js';
   import { gsap } from 'gsap';
-  import type { InitialMemory, Language, LevelDefinition, MachineState, OfficeSceneState, PackageValue, SimulationEvent } from '#lib/core/types';
+  import { memoryNameLimit } from '#lib/core/programText';
+  import type { InitialMemory, Language, LevelDefinition, MachineState, MemoryNames, OfficeSceneState, PackageValue, SimulationEvent } from '#lib/core/types';
+  import { warehouseRows } from '#lib/content/warehouseGrid';
   import { t } from '#lib/content/i18n';
   import type { WorkerVariant } from '#lib/persistence/workerPreference';
   import type { PlaybackSpeed } from '#lib/playbackSpeed';
   import ConveyorBelt, { CONVEYOR_ROLLER_END } from './ConveyorBelt.svelte';
   import { createPneumaticPostArtwork } from './sprites/pneumaticPostArtwork';
+  import TextEditDialog from './TextEditDialog.svelte';
   import { createWorkerArtwork } from './sprites/workerArtwork';
 
   type MoveTarget = Extract<SimulationEvent, { type: 'workerMoved' }>['target'];
   type Snapshot = { state: MachineState; target: MoveTarget | null };
 
+  export let memoryNames: MemoryNames = {};
+  export let canEditMemory = true;
+  export let onEditMemory: () => void = () => {};
+  export let onSaveMemory: (address: number, name: string) => void = () => {};
   export let level: LevelDefinition;
   export let mode: 'game' | 'preview' = 'game';
   export let compact = false;
@@ -69,7 +76,6 @@
     { address: 4, x: 600, y: 335 },
     { address: 5, x: 780, y: 335 }
   ];
-  import { warehouseRows } from '#lib/content/warehouseGrid';
   $: denseMemory = level.memorySlots.length > SLOT_POSITIONS.length;
   $: pneumaticPost = level.environment === 'accounting';
   $: warehouse = level.warehouseGrid ? warehouseRows(level.warehouseGrid) : [];
@@ -82,6 +88,14 @@
     ...(denseMemory ? { x: 368 + index % 5 * 116, y: 158 + Math.floor(index / 5) * 55 } : SLOT_POSITIONS[index]),
     address,
   }));
+
+  let editingAddress: number | null = null;
+  let boardScale = 1;
+
+  function saveName(name: string) {
+    if (editingAddress !== null) onSaveMemory(editingAddress, name);
+    editingAddress = null;
+  }
 
   let host: HTMLDivElement;
   let workerAnchor: HTMLDivElement;
@@ -770,6 +784,7 @@
         if (ready && reducedMotion) app.render();
         return;
       }
+      if (level.memorySlots.length) boardScale = scale;
       workerAnchor.style.width = `${66 * scale}px`;
       workerAnchor.style.height = `${86 * scale}px`;
       workerAnchor.style.setProperty('--worker-hint-max-width', `${WORLD_WIDTH * scale * .4}px`);
@@ -951,6 +966,46 @@
     role="img"
     aria-label={officeDescription(language, level, visibleMemory)}
   ></div>
+  {#if mode === 'game' && canEditMemory && level.memorySlots.length}
+    <div class="memory-controls" style:transform={`scale(${boardScale})`}>
+      {#each memorySlots as { address, x, y } (address)}
+        {#if level.memorySlots.includes(address)}
+          {@const name = memoryNames[address] ?? ''}
+          {@const title = t(language, 'memoryNameTitle', { address })}
+          <button
+            type="button"
+            class="memory-slot"
+            class:dense={denseMemory && !warehouse.length}
+            class:warehouse-slot={warehouse.length > 0}
+            data-testid="board-memory-{address}"
+            data-name={name}
+            aria-label={[title, name, visibleMemory[address] ?? t(language, 'emptyMemorySlot')].filter((part) => part !== '').join(', ')}
+            style:left="{x}px"
+            style:top="{y}px"
+            style:height={denseMemory || warehouse.length ? '46px' : '60px'}
+            on:click={() => {
+              onEditMemory();
+              editingAddress = address;
+            }}
+          >
+            {#if name}<span>{name}</span>{/if}
+          </button>
+        {/if}
+      {/each}
+    </div>
+    {#if editingAddress !== null}
+      <TextEditDialog
+        {language}
+        singleLine
+        title={t(language, 'memoryNameTitle', { address: editingAddress })}
+        initial={memoryNames[editingAddress] ?? ''}
+        limit={memoryNameLimit}
+        onCancel={() => editingAddress = null}
+        onSave={saveName}
+        onRemove={memoryNames[editingAddress] ? () => saveName('') : undefined}
+      />
+    {/if}
+  {/if}
   {#if mode === 'game'}
   <div class="worker-anchor" class:with-hint={workerHintVisible} bind:this={workerAnchor}>
     <button
@@ -995,6 +1050,34 @@
     background: radial-gradient(ellipse at 50% 30%, #2a3c40, #111b20 76%);
   }
   .canvas-layer { position: absolute; inset: 0; pointer-events: none; }
+  .memory-controls { position: absolute; top: 0; left: 0; transform-origin: top left; pointer-events: none; }
+  .memory-slot {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    width: 104px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    cursor: pointer;
+    pointer-events: auto;
+  }
+  .memory-slot:hover, .memory-slot:focus-visible { outline: 3px solid var(--mint); }
+  .memory-slot span {
+    position: absolute;
+    top: -6px;
+    right: 3px;
+    max-width: 72px;
+    padding: 0 3px;
+    border-radius: 2px;
+    background: #a9b8af;
+    color: #1b2929;
+    font: 13px/15px monospace;
+    white-space: pre;
+    overflow: hidden;
+  }
+  .memory-slot.warehouse-slot span { top: -11px; }
+  .memory-slot.dense span { top: -8px; line-height: 13px; }
   .worker-anchor {
     position: absolute;
     top: 0;

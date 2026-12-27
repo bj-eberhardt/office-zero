@@ -1,6 +1,6 @@
 import { isJump, jumpRow, programLines, targetAt, withJumpLabels } from './jumpTargets';
 import { commandLabels, formatMemoryOperand, opCodes } from './types';
-import type { Instruction, OpCode, ProgramComment } from './types';
+import type { Instruction, MemoryNames, OpCode, ProgramComment } from './types';
 
 const HEADER = '-- OFFICE ZERO | WORKFLOW FILE --';
 const INDENT = '    ';
@@ -8,14 +8,15 @@ const opcodes = new Map<string, OpCode>(opCodes.map((op) => [commandLabels[op], 
 const labelPattern = /^[a-z][a-z0-9_]*$/i;
 
 export type ProgramTextErrorCode = 'unknown-command' | 'unavailable-command' | 'invalid-operand' |
-  'indirect-address' | 'duplicate-label' | 'unknown-label';
+  'indirect-address' | 'duplicate-label' | 'unknown-label' | 'duplicate-address' | 'missing-name' | 'long-name';
 export type ProgramTextError = { code: ProgramTextErrorCode; line: number; token?: string };
-type ParseResult = { ok: true; instructions: Instruction[]; comments: ProgramComment[] } | { ok: false; error: ProgramTextError };
+type ParseResult = { ok: true; instructions: Instruction[]; comments: ProgramComment[]; memoryNames: MemoryNames } | { ok: false; error: ProgramTextError };
 
 function failure(code: ProgramTextErrorCode, line: number, token?: string): ParseResult {
   return { ok: false, error: { code, line, token } };
 }
 
+export const memoryNameLimit = 6;
 export const commentLimit = 20;
 
 function readCommand(text: string) {
@@ -37,6 +38,7 @@ export function parseProgramText(source: string, availableOps: OpCode[], options
   const lines = source.replace(/^\uFEFF/, '').split(/\r\n|\n|\r/);
   const allowed = new Set(availableOps);
   const instructions: Instruction[] = [];
+  const memoryNames: MemoryNames = {};
   const labels = new Map<string, number>();
   const jumps: { instruction: Instruction; label: string; line: number }[] = [];
   const comments: { index: number; text: string }[] = [];
@@ -46,6 +48,21 @@ export function parseProgramText(source: string, availableOps: OpCode[], options
     const raw = lines[index].trimStart();
     const text = raw.split('--', 1)[0].trim();
     if (!text) continue;
+
+    // A name can itself contain "--" or end in a colon.
+    if (/^MEM(?:\s|$)/i.test(raw)) {
+      const match = raw.trimEnd().match(/^MEM\s+(\d+)(?:\s+([\s\S]*))?$/i);
+      const address = Number(match?.[1]);
+      if (!match || address > 99 || (options.memorySlots && !options.memorySlots.includes(address))) {
+        return failure('invalid-operand', line);
+      }
+      if (Object.hasOwn(memoryNames, address)) return failure('duplicate-address', line);
+      const name = match[2]?.trim();
+      if (!name) return failure('missing-name', line);
+      if (Array.from(name).length > memoryNameLimit) return failure('long-name', line);
+      memoryNames[address] = name;
+      continue;
+    }
 
     const commentMatch = raw.match(/^COMMENT(?:[ \t]+(.*))?$/i);
     if (commentMatch) {
@@ -100,10 +117,10 @@ export function parseProgramText(source: string, availableOps: OpCode[], options
     Object.assign(instruction, targetAt(rows, slot));
     instruction.jumpLabel = label;
   }
-  return { ok: true, instructions: withJumpLabels(instructions), comments: parsedComments };
+  return { ok: true, instructions: withJumpLabels(instructions), comments: parsedComments, memoryNames };
 }
 
-export function serializeProgramText(instructions: Instruction[], comments: ProgramComment[] = []): string {
+export function serializeProgramText(instructions: Instruction[], comments: ProgramComment[] = [], memoryNames: MemoryNames = {}): string {
   const labelled = withJumpLabels(instructions);
   const rows = programLines(labelled, comments);
   const targets = new Map<number, string[]>();
@@ -117,6 +134,8 @@ export function serializeProgramText(instructions: Instruction[], comments: Prog
   }
 
   const lines = [HEADER, ''];
+  for (const [address, name] of Object.entries(memoryNames)) lines.push('MEM ' + address + ' ' + name);
+  if (lines.length > 2) lines.push('');
   for (const [index, instruction] of rows.entries()) {
     for (const label of targets.get(index) ?? []) lines.push(label + ':');
     if (!('op' in instruction)) {

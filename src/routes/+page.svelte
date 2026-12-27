@@ -642,18 +642,27 @@
     if (owner) queueSave(() => owner.saveProgram(next));
   }
 
-  function applySource(instructions: Instruction[], comments: Program['comments'] = []) {
+  function applySource(instructions: Instruction[], comments: Program['comments'] = [], memoryNames: Program['memoryNames'] = {}) {
     const previousComments = activeProgram.comments ?? [];
     updateProgram({
       ...activeProgram,
       instructions,
       comments,
+      memoryNames,
       editHistory: {
-        undo: [...(activeProgram.editHistory?.undo ?? []), { instructions: activeProgram.instructions, comments: previousComments }],
+        undo: [...(activeProgram.editHistory?.undo ?? []), { instructions: activeProgram.instructions, comments: previousComments, memoryNames: activeProgram.memoryNames }],
         redo: [],
       },
       updatedAt: Date.now(),
     });
+  }
+
+  function setMemoryName(address: number, name: string) {
+    if ((activeProgram.memoryNames?.[address] ?? '') === name) return;
+    const memoryNames = { ...activeProgram.memoryNames };
+    if (name) memoryNames[address] = name;
+    else delete memoryNames[address];
+    applySource(activeProgram.instructions, activeProgram.comments, memoryNames);
   }
 
   function runProgram() {
@@ -1355,6 +1364,10 @@
         bind:this={sceneCard} bind:offsetHeight={cardHeight} style:--card-height={`${cardHeight}px`} style:--footer-height={`${footerHeight}px`}>
         {#key `${activeProfile?.id ?? 'preview'}-${level.id}-${roundSeed}-${compactOffice}`}
           <OfficeScene
+            canEditMemory={!loadingProgram && !retryProgramLoad}
+            memoryNames={activeProgram.memoryNames}
+            onEditMemory={() => { if (running) paused = true; }}
+            onSaveMemory={setMemoryName}
             compact={compactOffice}
             {level} {events} {reducedMotion} {language} {running} paused={paused || (profilesOpen && (running || stepping))} {playbackId} {snapshot} {rewindFrom}
             playbackSpeed={stepping ? 1 : playbackSpeed}

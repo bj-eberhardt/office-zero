@@ -1,3 +1,4 @@
+import { memoryNameLimit } from '#lib/core/programText';
 import { isCampaignLevelUnlocked, levels } from '#lib/content/levels';
 import { opCodes, type Instruction, type Program, type ProgramComment } from '#lib/core/types';
 import { PLAYBACK_SPEEDS } from '#lib/playbackSpeed';
@@ -174,16 +175,26 @@ function isProgramContent(instructions: unknown, comments?: unknown): boolean {
   return Array.isArray(comments) && comments.every(isComment) && hasUniqueIds([...ids, ...comments.map(({ id }) => id)]);
 }
 
-function isHistoryStack(value: unknown): boolean {
+function validMemoryNames(names: unknown, slots: readonly number[] | undefined): boolean {
+  if (names === undefined) return true;
+  return isRecord(names) && !Array.isArray(names) && Object.entries(names).every(([key, name]) =>
+    String(Number(key)) === key && slots?.includes(Number(key)) && typeof name === 'string'
+    && name.trim() === name && name.length > 0 && !/[\r\n]/.test(name) && Array.from(name).length <= memoryNameLimit);
+}
+
+function isHistoryStack(value: unknown, slots: readonly number[] | undefined): boolean {
   return Array.isArray(value) && value.every((snapshot: unknown) => isRecord(snapshot)
+    && validMemoryNames(snapshot.memoryNames, slots)
     && Array.isArray(snapshot.comments) && isProgramContent(snapshot.instructions, snapshot.comments));
 }
 
 function isProgram(value: unknown): value is Program {
   if (!isRecord(value) || !isId(value.id) || !isId(value.levelId) || !isTimestamp(value.updatedAt)
     || !isProgramContent(value.instructions, value.comments)) return false;
+  const slots = levels.find((level) => level.id === value.levelId)?.memorySlots;
+  if (!validMemoryNames(value.memoryNames, slots)) return false;
   const history = value.editHistory;
-  return history === undefined || (isRecord(history) && isHistoryStack(history.undo) && isHistoryStack(history.redo));
+  return history === undefined || (isRecord(history) && isHistoryStack(history.undo, slots) && isHistoryStack(history.redo, slots));
 }
 
 function isProfileTransfer(value: unknown): value is TransferPayload {

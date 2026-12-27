@@ -1,6 +1,76 @@
 import { expect, test } from './fixtures';
 import { disableSolutionAutoload, expectOrder, seedProgress } from './helpers';
 
+test('keeps board names when clearing code and restores them after a source import', async ({ page }) => {
+  // Given
+  await seedProgress(page, '01-the-intake-switch', '03-stamp-order');
+  await page.goto('/');
+  await page.getByTestId('level-04-the-interim-archive').click();
+  const slot = page.getByTestId('board-memory-0');
+  await slot.click();
+  const input = page.getByTestId('memory-name-input');
+  await expect(input).toBeFocused();
+  await input.fill('counter');
+  await expect(input).toHaveValue('counte');
+  await input.fill('cnt');
+  await input.press('Enter');
+  await expect(slot).toHaveAttribute('data-name', 'cnt');
+  await page.getByTestId('program-undo').click();
+  await expect(slot).toHaveAttribute('data-name', '');
+  await page.getByTestId('program-redo').click();
+  await expect(slot).toHaveAttribute('data-name', 'cnt');
+  await page.getByTestId('command-input').click();
+
+  // When
+  await page.getByTestId('clear-program').click();
+
+  // Then
+  await expect(slot).toHaveAttribute('data-name', 'cnt');
+  await page.reload();
+  await expect(slot).toHaveAttribute('data-name', 'cnt');
+  await page.getByTestId('control-report-toggle').click();
+  const source = page.getByTestId('officezero-program-source');
+  await expect(source).toHaveValue(/MEM 0 cnt/);
+  await source.fill('INPUT');
+  await page.getByTestId('officezero-program-apply').click();
+  await expect(slot).toHaveAttribute('data-name', '');
+  await page.getByTestId('program-undo').click();
+  await expect(slot).toHaveAttribute('data-name', 'cnt');
+  await slot.click();
+  await page.getByTestId('delete-memory-name').click();
+  await expect(slot).toHaveAttribute('data-name', '');
+});
+
+test('pauses a running workflow and keeps the current step when renaming a slot', async ({ page }) => {
+  // Given
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/?debug=1');
+  await page.getByTestId('level-04-the-interim-archive').click();
+  const run = page.getByTestId('run-program');
+  const timeline = page.getByTestId('playback-timeline');
+  await page.getByTestId('playback-speed-toggle').click();
+  await page.getByTestId('playback-speed-0.5').click();
+  await run.click();
+  await expect(run).toHaveAttribute('data-action', 'pause');
+
+  // When
+  await page.getByTestId('board-memory-0').click();
+  const input = page.getByTestId('memory-name-input');
+  await expect(input).toBeFocused();
+  await expect(run).toHaveAttribute('data-action', 'resume');
+  const position = await timeline.inputValue();
+  await input.fill('sum');
+  await input.press('Enter');
+
+  // Then
+  await expect(run).toHaveAttribute('data-action', 'resume');
+  await expect(timeline).toHaveValue(position);
+  await page.getByTestId('program-undo').click();
+  await expect(page.getByTestId('board-memory-0')).toHaveAttribute('data-name', '');
+  await expect(run).toHaveAttribute('data-action', 'resume');
+  await expect(timeline).toHaveValue(position);
+});
+
 test('edits an indirect address and restores prefilled memory on rewind and reset', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await seedProgress(page, '33-label-digits');
