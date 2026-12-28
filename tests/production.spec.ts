@@ -206,7 +206,14 @@ test('shows the installed release version in the footer on a narrow screen', asy
   await version.scrollIntoViewIfNeeded();
   await expect(version).toBeInViewport({ ratio: 1 });
   await expect(version).toHaveText(`v${packageInfo.version}`);
-  await expect(page.getByTestId('privacy-link')).toBeInViewport({ ratio: 1 });
+  const privacy = page.getByTestId('privacy-link');
+  await expect(privacy).toBeInViewport({ ratio: 1 });
+  const link = (await privacy.boundingBox())!;
+  const label = (await version.boundingBox())!;
+  const viewport = page.viewportSize()!;
+  expect(link.x + link.width / 2).toBeCloseTo(viewport.width / 2, 0);
+  expect(viewport.width - label.x - label.width).toBeLessThanOrEqual(16);
+  expect(viewport.height - label.y - label.height).toBeLessThanOrEqual(8);
 });
 
 test('opens both privacy pages offline and preserves the game language', async ({ context, page }) => {
