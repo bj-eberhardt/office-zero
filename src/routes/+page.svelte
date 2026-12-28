@@ -4,6 +4,7 @@
   import { asset, resolve } from '$app/paths';
   import { pushState, replaceState } from '$app/navigation';
   import { navigating } from '$app/state';
+  import { version } from '../../package.json';
   import Seo from '#lib/components/Seo.svelte';
   import WelcomeScreen from '#lib/components/WelcomeScreen.svelte';
   import MessageCircle from '@lucide/svelte/icons/message-circle';
@@ -35,6 +36,7 @@
   import { firstFailure } from '#lib/content/runFeedback';
   import { getWalkthroughInstruction } from '#lib/content/walkthroughExercise';
   import { createInitialState, evaluate, step } from '#lib/core/interpreter';
+  import { createId } from '#lib/createId';
   import { buildPlayback, makePlaybackFrame, type PlaybackFrame } from '#lib/core/playback';
   import type { EvaluationResult, Instruction, Language, MachineState, OpCode, Program, SimulationEvent } from '#lib/core/types';
   import { t } from '#lib/content/i18n';
@@ -561,7 +563,7 @@
   }
 
   function createProgram(levelId: string): Program {
-    return { id: crypto.randomUUID(), levelId, instructions: [], updatedAt: Date.now() };
+    return { id: createId(), levelId, instructions: [], updatedAt: Date.now() };
   }
 
   function isLevelUnlocked(index: number, completed: string[], allowAll: boolean) {
@@ -624,13 +626,20 @@
     clipRailItems();
     const current = levelRail?.querySelector<HTMLElement>('[aria-current="step"]');
     if (!current) return;
+    const behavior = reducedMotion ? 'auto' : 'smooth';
+    if (narrowScreen.current) {
+      // Center the entire level including its replay button without scrolling the page.
+      const rail = railItems.getBoundingClientRect();
+      const item = (current.closest('.level-row') ?? current).getBoundingClientRect();
+      railItems.scrollBy({ left: item.left - rail.left + (item.width - rail.width) / 2, behavior });
+      return;
+    }
     const rail = levelRail.getBoundingClientRect();
     const visibleTop = rail.top + railHeading.offsetHeight;
     const item = current.getBoundingClientRect();
     levelRail.scrollBy({
       top: item.bottom > rail.bottom ? item.bottom - rail.bottom : Math.min(0, item.top - visibleTop),
-      left: item.right > rail.right ? item.right - rail.right : Math.min(0, item.left - rail.left),
-      behavior: reducedMotion ? 'auto' : 'smooth'
+      behavior
     });
   }
 
@@ -757,7 +766,7 @@
   }
 
   function clipRailItems() {
-    if (!railItems || !railHeading) return;
+    if (!railItems || !railHeading || narrowScreen.current) return;
     // Keep the page gradient visible while the sticky heading covers the list.
     const overlap = railHeading.getBoundingClientRect().bottom - railItems.getBoundingClientRect().top;
     railItems.style.setProperty('--rail-overlap', `${Math.max(0, Math.ceil(overlap))}px`);
@@ -1225,7 +1234,11 @@
   <div class="workspace" bind:this={workspace} class:rail-collapsed={levelRailCollapsed} inert={selectingLevel}>
     <aside class="level-rail" bind:this={levelRail} on:scroll={clipRailItems} aria-label={t(language, 'assignments')} data-testid="level-rail">
       <div class="rail-heading" bind:this={railHeading} data-testid="level-rail-heading">
-        <div class="rail-label">{t(language, 'assignments')}</div>
+        {#if narrowScreen.current}
+          <h2 class="rail-label">{t(language, 'levelRailTitle')}</h2>
+        {:else}
+          <div class="rail-label">{t(language, 'assignments')}</div>
+        {/if}
         <button
           class="rail-toggle"
           type="button"
@@ -1482,6 +1495,7 @@
       {t(language, 'privacy.link')}
     {/if}
   </a>
+  <span data-testid="app-version">v{version}</span>
 </footer>
 
 {#if storyWindow}

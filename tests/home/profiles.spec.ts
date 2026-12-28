@@ -16,6 +16,23 @@ async function createPlayer(page: Page, name: string) {
   await page.getByTestId('prologue-action').click();
 }
 
+test('creates a profile and edits a program without randomUUID on a debug HTTP origin', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(crypto, 'randomUUID', { value: undefined });
+  });
+  await page.goto('/');
+  await page.getByTestId('start-game').click();
+
+  await createPlayer(page, 'Mobile');
+  await page.getByTestId('command-input').click();
+  await page.getByTestId('command-output').click();
+
+  const [profile] = await readProfiles(page);
+  expect(profile.id).toMatch(/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/);
+  await page.reload();
+  await expect(page.getByTestId('program-row')).toHaveCount(2);
+});
+
 test('keeps progress chips together and actions reachable at narrow widths', async ({ page }) => {
   await seedProfile(page, {
     name: 'Donaudampfschifffahrtsgesellschaft',

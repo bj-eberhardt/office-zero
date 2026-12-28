@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { mkdir, mkdtempDisposable, readFile, readdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve, sep } from 'node:path';
+import packageInfo from '../package.json' with { type: 'json' };
 import catalog from '../src/lib/debug/reference-programs.json' with { type: 'json' };
 import debugDe from '../src/lib/debug/locales/de.json' with { type: 'json' };
 import debugEn from '../src/lib/debug/locales/en.json' with { type: 'json' };
@@ -30,6 +31,7 @@ const referenceSources = Object.values(catalog).flat().flatMap((source) => {
   const crlf = lf.replaceAll('\n', '\r\n');
   return [lf, crlf, JSON.stringify(lf).slice(1, -1), JSON.stringify(crlf).slice(1, -1)];
 });
+const uuidFallback = /crypto\.getRandomValues\(\s*new Uint8Array\(16\)\s*\)/;
 const sourceMapDirective = /(?:\/\/[#@]|\/\*[#@])\s*sourceMappingURL\s*=/;
 
 async function verifyBuild(directory: string) {
@@ -55,6 +57,7 @@ async function verifyBuild(directory: string) {
       throw new Error(`Found a reference catalog in ${file}.`);
     }
     if (sourceMapDirective.test(contents)) throw new Error(`Found a source map directive in ${file}.`);
+    if (uuidFallback.test(contents)) throw new Error(`Found a UUID fallback in ${file}.`);
     if (debugMarkers.some((marker) => contents.includes(marker))) throw new Error(`Found a debug marker in ${file}.`);
     if (referenceSources.some((source) => contents.includes(source))) {
       throw new Error(`Found a reference program in ${file}.`);
@@ -62,7 +65,7 @@ async function verifyBuild(directory: string) {
   }
 }
 
-test('keeps reference programs, debug tools and source maps out of the production files', async () => {
+test('keeps reference programs, debug tools and source maps out of the production files', { tag: '@release' }, async () => {
   await verifyBuild(resolve('build'));
 });
 
@@ -73,6 +76,7 @@ for (const { file, contents, finding } of [
   { file: 'assets/reference-programs.json', contents: '{}', finding: 'reference catalog' },
   { file: 'assets/bundle.js.map', contents: '{}', finding: 'source map' },
   { file: 'service-worker.js', contents: '//# sourceMappingURL=data:application/json;base64,e30=', finding: 'source map directive' },
+  { file: 'assets/id.js', contents: 'const bytes = crypto.getRandomValues(new Uint8Array(16));', finding: 'UUID fallback' },
   { file: 'assets/debug.js', contents: 'const panel = "debug-panel";', finding: 'debug marker' },
 ]) {
   test(`detects a ${finding} in ${file}`, async () => {
@@ -189,6 +193,20 @@ test('preloads privacy and gives feedback while its first navigation is pending'
   }
   await expect(page.getByTestId('privacy-page')).toBeVisible();
   await page.close();
+});
+
+test('shows the installed release version in the footer on a narrow screen', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto('/');
+
+  const version = page.getByTestId('app-version');
+  await expect(version).toHaveText(`v${packageInfo.version}`);
+  await startCampaign(page);
+
+  await version.scrollIntoViewIfNeeded();
+  await expect(version).toBeInViewport({ ratio: 1 });
+  await expect(version).toHaveText(`v${packageInfo.version}`);
+  await expect(page.getByTestId('privacy-link')).toBeInViewport({ ratio: 1 });
 });
 
 test('opens both privacy pages offline and preserves the game language', async ({ context, page }) => {

@@ -1,3 +1,4 @@
+import { createId } from '#lib/createId';
 import { isJump, jumpRow, programLines, targetAt, withJumpLabels } from './jumpTargets';
 import { commandLabels, formatMemoryOperand, opCodes } from './types';
 import type { Instruction, MemoryNames, OpCode, ProgramComment } from './types';
@@ -86,7 +87,7 @@ export function parseProgramText(source: string, availableOps: OpCode[], options
     if (!allowed.has(op)) return failure('unavailable-command', line, command);
     if (extra.length) return failure('invalid-operand', line, operand);
 
-    const instruction: Instruction = { id: crypto.randomUUID(), op };
+    const instruction: Instruction = { id: createId(), op };
     if (op === 'input' || op === 'output') {
       if (operand !== undefined) return failure('invalid-operand', line, operand);
     } else if (isJump(op)) {
@@ -106,7 +107,7 @@ export function parseProgramText(source: string, availableOps: OpCode[], options
   }
 
   const parsedComments = comments.map(({ index, text }) => ({
-    id: crypto.randomUUID(),
+    id: createId(),
     text,
     beforeInstructionId: instructions[index]?.id,
   }));

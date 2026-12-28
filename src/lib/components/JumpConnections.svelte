@@ -147,7 +147,9 @@
     const bottom = Math.min(window.innerHeight, panel?.bottom ?? window.innerHeight);
     const margin = Math.min(60, (bottom - top) / 4);
     if (margin <= 0) return;
-    const direction = clientY > bottom - margin ? 1 : clientY < top + margin ? -1 : 0;
+    const scrollDown = clientY > bottom - margin && bounds.top + edges[edges.length - 1].top > bottom;
+    const scrollUp = clientY < top + margin && bounds.top + edges[0].top < top;
+    const direction = scrollDown ? 1 : scrollUp ? -1 : 0;
     if (!direction) return;
 
     // Keep the first or last target under the pointer when the list ends.
@@ -228,6 +230,20 @@
         d={connection.path}
       />
     {/each}
+    <!-- Place touch targets behind the visible tips so shared targets remain individually draggable. -->
+    {#each connections as connection (connection.id)}
+      <!-- svelte-ignore a11y_no_static_element_interactions (The jump button provides the keyboard and screen-reader control.) -->
+      <rect
+        class="arrowhead-touch-target"
+        x="-6"
+        y="-20"
+        width="44"
+        height="40"
+        fill="transparent"
+        transform={connection.arrowheadTransform}
+        on:pointerdown={(event) => start(event, connection.id)}
+      />
+    {/each}
     {#each connections as connection (connection.id)}
       <!-- svelte-ignore a11y_no_static_element_interactions (The jump button provides the keyboard and screen-reader control for this same action.) -->
       <polygon
@@ -245,7 +261,21 @@
 </svg>
 
 <style>
-  .jump-connections { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+  .jump-connections {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+    /* Android can cancel the gesture if touch-action is only set on the SVG polygon. */
+    touch-action: none;
+    user-select: none;
+  }
+  .arrowhead-touch-target { display: none; }
+  @media (any-pointer: coarse) {
+    .arrowhead-touch-target { display: inline; pointer-events: visiblePainted; cursor: grab; }
+  }
   .connection { fill: none; stroke-width: 2; stroke-linecap: round; }
   .moving { stroke-width: 3; }
   .arrowhead {
@@ -254,7 +284,6 @@
     stroke-linejoin: round;
     paint-order: stroke fill;
     pointer-events: visiblePainted;
-    touch-action: none;
     cursor: grab;
   }
   .arrowhead:active { cursor: grabbing; }

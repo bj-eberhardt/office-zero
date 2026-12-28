@@ -8,6 +8,7 @@
   import { flip } from 'svelte/animate';
   import { onDestroy, tick } from 'svelte';
   import { commentLimit, serializeProgramText } from '#lib/core/programText';
+  import { createId } from '#lib/createId';
   import { formatMemoryOperand, needsMemoryOperand } from '#lib/core/types';
   import type { Instruction, Language, MemoryOperand, OpCode, Program, ProgramComment, ProgramSnapshot } from '#lib/core/types';
   import { isJump, jumpRow, programEnd, programLines, targetAt, withJumpLabels, type ProgramLine } from '#lib/core/jumpTargets';
@@ -183,7 +184,7 @@
 
   function add(op: OpCode, slot = baseRows.length) {
     if (!availableOps.includes(op)) return;
-    editLines(null, slot, { id: crypto.randomUUID(), op, operand: defaultOperand(op) });
+    editLines(null, slot, { id: createId(), op, operand: defaultOperand(op) });
   }
 
   function remove(index: number) {
@@ -263,7 +264,7 @@
   }
 
   function addComment(slot = baseRows.length) {
-    openComment({ id: crypto.randomUUID(), text: '' }, addCommentButton, slot);
+    openComment({ id: createId(), text: '' }, addCommentButton, slot);
   }
 
   function undo() {
@@ -356,9 +357,17 @@
       }
     }
 
+    function preventTouchMenu(event: MouseEvent) {
+      if (touch?.handle === handle || ('pointerType' in event && event.pointerType === 'touch')) {
+        event.preventDefault();
+      }
+    }
+
     function start(event: PointerEvent) {
       suppressClick = false;
       if (event.pointerType !== 'touch' || !event.isPrimary || touch || dragged) return;
+      // Keep Android's long press from selecting the label before the first move.
+      event.preventDefault();
       const panel = list.closest('.workflow-float');
       const scrollHost = panel && getComputedStyle(panel).overflowY === 'auto' ? panel : document.scrollingElement!;
       handle.setPointerCapture(event.pointerId);
@@ -366,6 +375,7 @@
     }
 
     handle.addEventListener('click', ignoreDragClick, true);
+    handle.addEventListener('contextmenu', preventTouchMenu);
     handle.addEventListener('pointerdown', start);
     handle.addEventListener('pointermove', moveTouch);
     handle.addEventListener('pointerup', finishTouch);
@@ -376,6 +386,7 @@
       destroy() {
         if (touch?.handle === handle) clearDrag();
         handle.removeEventListener('click', ignoreDragClick, true);
+        handle.removeEventListener('contextmenu', preventTouchMenu);
         handle.removeEventListener('pointerdown', start);
         handle.removeEventListener('pointermove', moveTouch);
         handle.removeEventListener('pointerup', finishTouch);
@@ -410,7 +421,10 @@
     }
     dropIndex = slotAt(clientY);
     const margin = Math.min(60, (bottom - top) / 4);
-    const direction = clientY > bottom - margin ? 1 : clientY < top + margin ? -1 : 0;
+    // The palette can sit halfway down the screen while the entire list is visible.
+    const nearBottom = clientY > bottom - margin && bounds.bottom > bottom;
+    const nearTop = clientY < top + margin && bounds.top < top;
+    const direction = nearBottom ? 1 : nearTop ? -1 : 0;
     if (!direction) return;
     const distance = direction > 0 ? bounds.bottom - clientY - 12 : clientY - bounds.top - 12;
     if (distance < 1) return;
@@ -553,7 +567,7 @@
       <div class="command-palette" bind:this={palette} data-testid="command-palette" role="group" aria-label={t(language, 'commands')}>
       <div class="command-buttons">
         {#each availableOps as op}
-          <button class="command-chip" data-testid={`command-${op}`} data-walkthrough-anchor={op} use:touchSource={{ kind: 'new-command', op }} draggable="true" on:dragstart={(event) => startDrag(event, { kind: 'new-command', op })} on:dragend={clearDrag} on:click={() => add(op)} title={descriptionFor(language, op)}>
+          <button class="command-chip" data-testid={`command-${op}`} data-walkthrough-anchor={op} use:touchSource={{ kind: 'new-command', op }} draggable={touch === null} on:dragstart={(event) => startDrag(event, { kind: 'new-command', op })} on:dragend={clearDrag} on:click={() => add(op)} title={descriptionFor(language, op)}>
             {labelFor(op)}
           </button>
         {/each}
@@ -561,7 +575,7 @@
           class="command-chip comment-command"
           data-testid="command-comment"
           type="button"
-          draggable="true"
+          draggable={touch === null}
           use:touchSource={{ kind: 'new-comment' }}
           bind:this={addCommentButton}
           aria-haspopup="dialog"
@@ -596,7 +610,7 @@
           data-comment-id={row.kind === 'comment' && !row.preview ? row.key : undefined}
           aria-hidden={row.preview ? 'true' : undefined}
           aria-current={row.kind === 'instruction' && !row.preview && activeInstructionId === row.key ? 'step' : undefined}
-          draggable={!row.preview}
+          draggable={!row.preview && touch === null}
           on:dragstart={(event) => {
             if (!row.preview) startDrag(event, { kind: row.kind === 'comment' ? 'move-comment' : 'move-instruction', id: row.key });
           }}
@@ -640,7 +654,7 @@
                 class="drag-handle"
                 use:touchSource={{ kind: 'move-instruction', id: row.key }}
                 data-testid="instruction-handle"
-                draggable="true"
+                draggable={touch === null}
                 aria-label={`${row.line} · ${labelFor(row.instruction.op)} · ${t(language, 'moveInstruction')}`}
                 title={t(language, 'moveInstruction')}
                 on:keydown={(event) => moveWithKeyboard(event, row.index)}
@@ -777,7 +791,12 @@
   }
   .command-palette { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 6px; margin: 15px 0; position: sticky; top: 0; z-index: 2; padding: 0 5px; background: transparent; }
   .command-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
-  .command-chip, .drag-handle { touch-action: none; user-select: none; }
+  .command-chip, .drag-handle {
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
   .command-chip {
     padding: 7px 8px;
     color: #d6e5d7;
