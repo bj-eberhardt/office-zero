@@ -38,6 +38,8 @@ jobs:
       - run: npm run build
         env:
           PUBLIC_SITE_URL: ${{ steps.pages.outputs.base_url }}
+      - name: Verify production files before packaging
+        run: npm run test:e2e:production -- --grep '@release'
       - name: Package production files
         run: |
           mv build dist
