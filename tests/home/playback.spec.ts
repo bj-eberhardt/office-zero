@@ -10,6 +10,9 @@ test('keeps the stage, playback controls and file note in the same card', async 
   await page.getByTestId('step-program').click();
 
   const card = page.getByTestId('scene-card');
+  await expect(page.getByTestId('previous-step')).toHaveText(/^\|◂\s/);
+  await expect(page.getByTestId('step-program')).toHaveText(/^▸\|\s/);
+  await expect(page.getByTestId('reset-program')).toHaveText(/^↺\s/);
   const stage = card.getByTestId('office-stage');
   const run = card.getByTestId('run-program');
   const timeline = card.getByTestId('playback-timeline');
@@ -154,6 +157,8 @@ test('explains why the warehouse speed score differs from the visible run', asyn
   const result = page.getByTestId('success-dialog');
   await expect(result.getByTestId('visible-run-steps')).toHaveAttribute('data-steps', '109');
   await expect(result.getByTestId('challenge-speed')).toHaveAttribute('data-count', '491');
+  await expect(result.getByTestId('challenge-speed')).toHaveAttribute('data-target', '471');
+  await expect(result.getByTestId('challenge-speed')).toHaveAttribute('data-passed', 'false');
   await expect(result.getByTestId('speed-test-calculation')).toBeVisible();
   await expect(result.getByTestId('speed-test-calculation')).toContainText('145 + 346 = 491');
   await result.getByTestId('close-success-dialog').click();
@@ -171,16 +176,18 @@ test('delivers the same packages and score at 2 and 20 times speed', { tag: '@se
   const run = page.getByTestId('run-program');
   const timeline = page.getByTestId('playback-timeline');
   const dialog = page.getByTestId('success-dialog');
-  const durations: number[] = [];
+  const stage = page.getByTestId('office-stage');
+  const tread = page.getByTestId('input-conveyor').getByTestId('conveyor-tread');
   for (const rate of [2, 20]) {
     await page.getByTestId('playback-speed-toggle').click();
     await page.getByTestId(`playback-speed-${rate}`).click();
     await expect(run).toHaveAttribute('data-action', 'run');
     await expect(run).toBeEnabled();
-    const start = performance.now();
+    // Measure the browser animation rate independently of CI rendering and dialog latency.
+    await expect(stage).toHaveAttribute('data-animation-speed', String(rate));
+    await expect.poll(() => tread.evaluate((element) => element.getAnimations()[0]?.playbackRate)).toBe(rate);
     await run.click();
     await expect(dialog).toBeVisible({ timeout: 15_000 });
-    durations.push(performance.now() - start);
     await expect(dialog.getByTestId('visible-run-steps')).toHaveAttribute('data-steps', '6');
     await expect(dialog.getByTestId('challenge-speed')).toHaveAttribute('data-count', '12');
     await dialog.getByTestId('speed-test-toggle').click();
@@ -193,7 +200,6 @@ test('delivers the same packages and score at 2 and 20 times speed', { tag: '@se
     await dialog.getByTestId('close-success-dialog').click();
     await expect(timeline).toHaveValue('6');
   }
-  expect(durations[1]).toBeLessThan(durations[0] / 2);
   await page.getByTestId('previous-step').click();
   await expect(timeline).toHaveValue('5');
   await expect(run).toHaveAttribute('data-action', 'resume');

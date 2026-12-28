@@ -13,8 +13,12 @@
   export let paused: boolean;
   export let ready: boolean;
 
-  const demo: LevelDefinition = { ...levels[0], testCases: [] };
   $: message = t(language, 'home.previewMessage');
+  $: input = Array.from(message);
+  $: demo = {
+    ...levels[0],
+    testCases: [{ input, expectedOutput: input, hidden: false }]
+  } satisfies LevelDefinition;
   const commands = ['input', 'output'] as const;
   let active: 'input' | 'output' | null = null;
   let systemReduced = true;
@@ -41,7 +45,7 @@
     <noscript><img src={asset('office-zero.jpg')} alt="" /></noscript>
     {#if ready && mounted && width}
       {#key `${still}-${compact}-${language}`}
-        <OfficeScene mode="preview" previewText={message + ' '} {compact} level={demo} {language} reducedMotion={still} {paused}
+        <OfficeScene mode="preview" {compact} level={demo} {language} reducedMotion={still} {paused}
           onPreviewCommand={(command) => active = command} />
       {/key}
     {/if}

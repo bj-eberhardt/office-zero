@@ -95,6 +95,11 @@ test('switches the worker in place while holding a package', async ({ page }) =>
     const worker = element.getBoundingClientRect();
     return { x: worker.x - stage.x, y: worker.y - stage.y };
   });
+  // Subtracting viewport coordinates can introduce subpixel rounding after scrolling.
+  const nearPosition = ({ x, y }: { x: number; y: number }) => ({
+    x: expect.closeTo(x, 2),
+    y: expect.closeTo(y, 2),
+  });
   await expect(worker).toBeVisible();
   const initialPosition = await workerPosition();
 
@@ -107,13 +112,13 @@ test('switches the worker in place while holding a package', async ({ page }) =>
   await worker.click();
 
   await expect(worker).toHaveAttribute('data-variant', 'female');
-  expect(await workerPosition()).toEqual(pickupPosition);
+  expect(await workerPosition()).toEqual(nearPosition(pickupPosition));
   await expect(stage).toHaveAttribute('data-held-value', JSON.stringify(firstPackage));
   await expect(timeline).toHaveValue('1');
   await timeline.press('Home');
-  await expect.poll(workerPosition).toEqual(initialPosition);
+  await expect.poll(workerPosition).toEqual(nearPosition(initialPosition));
   await timeline.press('ArrowRight');
-  await expect.poll(workerPosition).toEqual(pickupPosition);
+  await expect.poll(workerPosition).toEqual(nearPosition(pickupPosition));
   await expect(worker).toHaveAttribute('data-variant', 'female');
 });
 

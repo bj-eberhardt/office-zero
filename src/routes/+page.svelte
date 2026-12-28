@@ -1,11 +1,12 @@
 <script lang="ts">
+  import { MediaQuery } from 'svelte/reactivity';
   import { onMount, tick } from 'svelte';
   import { asset, resolve } from '$app/paths';
   import { pushState, replaceState } from '$app/navigation';
   import { navigating } from '$app/state';
   import Seo from '#lib/components/Seo.svelte';
   import WelcomeScreen from '#lib/components/WelcomeScreen.svelte';
-  import Archive from '@lucide/svelte/icons/archive';
+  import MessageCircle from '@lucide/svelte/icons/message-circle';
   import BookOpen from '@lucide/svelte/icons/book-open';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -30,7 +31,7 @@
   import Walkthrough, { type WalkthroughStep } from '#lib/components/Walkthrough.svelte';
   import { campaignChapters, chapterFor } from '#lib/content/campaign';
   import { isCampaignLevelUnlocked, levels, levelText } from '#lib/content/levels';
-  import { resolveLevel } from '#lib/content/rounds';
+  import { resolveLevel, withVisibleTest } from '#lib/content/rounds';
   import { firstFailure } from '#lib/content/runFeedback';
   import { getWalkthroughInstruction } from '#lib/content/walkthroughExercise';
   import { createInitialState, evaluate, step } from '#lib/core/interpreter';
@@ -59,7 +60,6 @@
     };
   };
   type StoryWindow =
-    | { mode: 'archive'; levelId: null }
     | { mode: 'prologue'; levelId: null; replay: boolean }
     | { mode: 'replay'; levelId: string }
     | { mode: 'advance'; levelId: string; nextIndex?: number };
@@ -106,6 +106,7 @@
   let walkthroughHelp: HTMLButtonElement;
   let workspace: HTMLDivElement;
   let roundSeed = 0;
+  let practiceRound: ReturnType<typeof resolveLevel> | null = null;
   let session: CampaignSession | null = null;
   let activeProfile: ProfileSummary | null = null;
   let profiles: ProfileListEntry[] = [];
@@ -131,13 +132,25 @@
   let debugTools: ReturnType<typeof import('#lib/debug/session').createDebugSession> | null = null;
   let activeInstructionId: string | null = null;
   let levelRail: HTMLElement;
+  let railHeading: HTMLDivElement;
+  let railItems: HTMLDivElement;
   let levelRailCollapsed = false;
   let workflowPanel: HTMLDivElement;
+  let programEditor: ProgramEditor;
+  let sceneCard: HTMLDivElement;
+  let cardHeight = 0;
+  let viewportHeight = 0;
+  let missionHeight = 0;
+  let rightColumnHeight = 0;
+  let footerHeight = 0;
+  let followedScrollY: number | null = null;
   let workflowPosition: { x: number; y: number } | null = null;
   let workflowDrag: { pointerId: number; pointerX: number; pointerY: number; panelX: number; panelY: number } | null = null;
 
   $: levelConfig = levels[selectedLevelIndex];
-  $: level = resolveLevel(levelConfig, roundSeed);
+  const narrowScreen = new MediaQuery('(max-width: 760px)');
+  $: compactOffice = Boolean(level.warehouseGrid && narrowScreen.current);
+  $: level = practiceRound ?? resolveLevel(levelConfig, roundSeed);
   $: walkthroughInstruction = getWalkthroughInstruction(level);
   $: walkthroughCommand = walkthroughInstruction?.op;
   $: displayLevel = levelText(level, language);
@@ -301,6 +314,7 @@
     seenScenes = [];
     selectedLevelIndex = 0;
     roundSeed = 0;
+    practiceRound = null;
     program = createProgram(levels[0].id);
     storyWindow = null;
     showAssignmentIntro = false;
@@ -472,6 +486,7 @@
 
   function toggleLevelRail() {
     levelRailCollapsed = !levelRailCollapsed;
+    void tick().then(revealCurrentLevel);
     saveProfilePreferences({ levelRailCollapsed });
   }
 
@@ -523,15 +538,25 @@
     return crypto.getRandomValues(new Uint32Array(1))[0];
   }
 
+  function useTestData() {
+    const index = failure?.failedTestIndex;
+    if (index === undefined) return;
+    practiceRound = withVisibleTest(level, index);
+    resetRun();
+    void restorePlaybackFocus();
+  }
+
   function newPackages() {
     if (!levelConfig.testPlan) return;
     const previous = level.testCases[0].input;
     let seed = randomSeed();
     for (let attempt = 0; attempt < 20; attempt++) {
-      if (resolveLevel(levelConfig, seed).testCases[0].input.some((value, index) => value !== previous[index])) break;
+      const input = resolveLevel(levelConfig, seed).testCases[0].input;
+      if (input.length !== previous.length || input.some((value, index) => value !== previous[index])) break;
       seed = randomSeed();
     }
     resetRun();
+    practiceRound = null;
     roundSeed = seed;
   }
 
@@ -580,6 +605,7 @@
     const levelId = levels[index].id;
     showAssignmentIntro = introduceCommands && ((debugBuild && debugTools !== null) || !Object.hasOwn(progress, levelId));
     introducedCommands = showAssignmentIntro ? levels[index].unlocks : [];
+    practiceRound = null;
     roundSeed = levels[index].testPlan ? randomSeed() : 0;
     const initial = createProgram(levelId);
     const instructions = debugBuild ? debugTools?.getInitialInstructions(levels[index]) : undefined;
@@ -590,15 +616,21 @@
     if (!instructions) void restorePrograms(owner, initial, revision);
     void tick().then(() => {
       if (revision !== programLoadRevision) return;
-      const current = levelRail?.querySelector<HTMLElement>('[aria-current="step"]');
-      if (!current) return;
-      const rail = levelRail.getBoundingClientRect();
-      const item = current.getBoundingClientRect();
-      levelRail.scrollBy({
-        top: item.bottom > rail.bottom ? item.bottom - rail.bottom : Math.min(0, item.top - rail.top),
-        left: item.right > rail.right ? item.right - rail.right : Math.min(0, item.left - rail.left),
-        behavior: reducedMotion ? 'auto' : 'smooth'
-      });
+      revealCurrentLevel();
+    });
+  }
+
+  function revealCurrentLevel() {
+    clipRailItems();
+    const current = levelRail?.querySelector<HTMLElement>('[aria-current="step"]');
+    if (!current) return;
+    const rail = levelRail.getBoundingClientRect();
+    const visibleTop = rail.top + railHeading.offsetHeight;
+    const item = current.getBoundingClientRect();
+    levelRail.scrollBy({
+      top: item.bottom > rail.bottom ? item.bottom - rail.bottom : Math.min(0, item.top - visibleTop),
+      left: item.right > rail.right ? item.right - rail.right : Math.min(0, item.left - rail.left),
+      behavior: reducedMotion ? 'auto' : 'smooth'
     });
   }
 
@@ -619,18 +651,27 @@
     if (owner) queueSave(() => owner.saveProgram(next));
   }
 
-  function applySource(instructions: Instruction[], comments: Program['comments'] = []) {
+  function applySource(instructions: Instruction[], comments: Program['comments'] = [], memoryNames: Program['memoryNames'] = {}) {
     const previousComments = activeProgram.comments ?? [];
     updateProgram({
       ...activeProgram,
       instructions,
       comments,
+      memoryNames,
       editHistory: {
-        undo: [...(activeProgram.editHistory?.undo ?? []), { instructions: activeProgram.instructions, comments: previousComments }],
+        undo: [...(activeProgram.editHistory?.undo ?? []), { instructions: activeProgram.instructions, comments: previousComments, memoryNames: activeProgram.memoryNames }],
         redo: [],
       },
       updatedAt: Date.now(),
     });
+  }
+
+  function setMemoryName(address: number, name: string) {
+    if ((activeProgram.memoryNames?.[address] ?? '') === name) return;
+    const memoryNames = { ...activeProgram.memoryNames };
+    if (name) memoryNames[address] = name;
+    else delete memoryNames[address];
+    applySource(activeProgram.instructions, activeProgram.comments, memoryNames);
   }
 
   function runProgram() {
@@ -650,6 +691,7 @@
   }
 
   function handlePlaybackAction() {
+    if (!running || paused) void followPlayback();
     if (running) paused = !paused;
     else {
       resultTrigger = runButton;
@@ -705,12 +747,45 @@
     if (running && frame !== undefined) position = frame;
   }
 
-  function highlightInstruction(instructionId: string) {
+  function pauseTracking() {
+    followedScrollY = null;
+  }
+
+  function checkManualScroll() {
+    clipRailItems();
+    if (followedScrollY !== null && window.scrollY !== followedScrollY) pauseTracking();
+  }
+
+  function clipRailItems() {
+    if (!railItems || !railHeading) return;
+    // Keep the page gradient visible while the sticky heading covers the list.
+    const overlap = railHeading.getBoundingClientRect().bottom - railItems.getBoundingClientRect().top;
+    railItems.style.setProperty('--rail-overlap', `${Math.max(0, Math.ceil(overlap))}px`);
+  }
+
+  async function followPlayback() {
+    if (!window.matchMedia('(min-width: 1181px)').matches || walkthroughStep !== null) return;
+    followedScrollY = window.scrollY;
+    await tick();
+    if (followedScrollY === null) return;
+    const card = sceneCard.getBoundingClientRect();
+    if (card.bottom > window.innerHeight && card.height <= window.innerHeight) {
+      window.scrollBy(0, card.bottom - window.innerHeight + 12);
+      followedScrollY = window.scrollY;
+    }
+  }
+
+  async function highlightInstruction(instructionId: string) {
     activeInstructionId = instructionId;
+    await tick();
+    if (followedScrollY === null || !window.matchMedia('(min-width: 1181px)').matches) return;
+    programEditor?.revealCurrentInstruction();
+    followedScrollY = window.scrollY;
   }
 
   function stepProgram() {
     if (!canStep) return;
+    void followPlayback();
     resultTrigger = stepButton;
     if (paused) seekTo(position);
     playTone('step');
@@ -1013,7 +1088,8 @@
 </script>
 
 <svelte:document on:fullscreenchange={syncFullscreen} />
-<svelte:window on:click={unlockStoryAudio} on:popstate={restoreLanguage} />
+<svelte:window bind:innerHeight={viewportHeight} on:click={unlockStoryAudio} on:popstate={restoreLanguage}
+  on:resize={clipRailItems} on:scroll={checkManualScroll} on:wheel={pauseTracking} on:touchmove={pauseTracking} />
 
 <Seo {language} />
 
@@ -1147,8 +1223,8 @@
   {/if}
 
   <div class="workspace" bind:this={workspace} class:rail-collapsed={levelRailCollapsed} inert={selectingLevel}>
-    <aside class="level-rail" bind:this={levelRail} aria-label={t(language, 'assignments')} data-testid="level-rail">
-      <div class="rail-heading">
+    <aside class="level-rail" bind:this={levelRail} on:scroll={clipRailItems} aria-label={t(language, 'assignments')} data-testid="level-rail">
+      <div class="rail-heading" bind:this={railHeading} data-testid="level-rail-heading">
         <div class="rail-label">{t(language, 'assignments')}</div>
         <button
           class="rail-toggle"
@@ -1166,68 +1242,74 @@
           {/if}
         </button>
       </div>
-      <button
-        class="level-node prologue-node"
-        data-testid="open-campaign-prologue"
-        aria-haspopup="dialog"
-        aria-label={t(language, 'prologue')}
-        title={t(language, 'prologue')}
-        disabled={running || stepping}
-        on:click={() => { storyWindow = { mode: 'prologue', levelId: null, replay: true }; }}
-      >
-        <span class="node-number" aria-hidden="true"><ScrollText size={16} /></span>
-        <strong>{t(language, 'prologue')}</strong>
-      </button>
-      {#each campaignChapters as group (group.id)}
-        <section class="rail-chapter" data-testid={`campaign-chapter-${group.id}`} style:--chapter-accent={group.accent}>
-          <h2>{group.title[language]}</h2>
-          <div class="rail-chapter-levels">
-            {#each group.levels as { level: candidate, index } (candidate.id)}
-              {@const text = levelText(candidate, language)}
-              {@const number = String(index + 1).padStart(2, '0')}
-              {@const savedProgress = progress[candidate.id]}
-              {@const speedStar = candidate.challenge && savedProgress?.speedPassed}
-              {@const sizeStar = candidate.challenge && savedProgress?.sizePassed}
-              {@const label = [number, text.title, text.department,
-                savedProgress && t(language, 'progress.assignmentComplete'),
-                speedStar && t(language, 'progress.speedGoalMet'),
-                sizeStar && t(language, 'progress.sizeGoalMet'),
-              ].filter(Boolean).join(' · ')}
-              <button class:current-level={index === selectedLevelIndex} class="level-node" data-testid={`level-${candidate.id}`} data-order={candidate.order}
-                aria-label={label} title={label} aria-current={index === selectedLevelIndex ? 'step' : undefined}
-                disabled={!unlockedLevels[index]} on:click={() => chooseLevel(index)}>
-                <span class="node-number level-number" data-testid="level-number">
-                  {number}
-                  {#if savedProgress}
-                    <span class="level-stars" aria-hidden="true">
-                      <Star class="level-star-completion" size={11} fill="currentColor" data-testid="level-star-completion" />
-                      <Star class="level-star-speed" size={11} fill={speedStar ? 'currentColor' : 'none'} data-testid="level-star-speed" />
-                      <Star class="level-star-size" size={11} fill={sizeStar ? 'currentColor' : 'none'} data-testid="level-star-size" />
+      <div class="rail-items" bind:this={railItems}>
+        <button
+          class="level-node prologue-node"
+          data-testid="open-campaign-prologue"
+          aria-haspopup="dialog"
+          aria-label={t(language, 'prologue')}
+          title={t(language, 'prologue')}
+          disabled={running || stepping}
+          on:click={() => { storyWindow = { mode: 'prologue', levelId: null, replay: true }; }}
+        >
+          <span class="node-number" aria-hidden="true"><ScrollText size={16} /></span>
+          <strong>{t(language, 'prologue')}</strong>
+        </button>
+        {#each campaignChapters as group (group.id)}
+          <section class="rail-chapter" data-testid={`campaign-chapter-${group.id}`} style:--chapter-accent={group.accent}>
+            <h2>{group.title[language]}</h2>
+            <div class="rail-chapter-levels">
+              {#each group.levels as { level: candidate, index } (candidate.id)}
+                {@const text = levelText(candidate, language)}
+                {@const number = String(index + 1).padStart(2, '0')}
+                {@const savedProgress = progress[candidate.id]}
+                {@const speedStar = candidate.challenge && savedProgress?.speedPassed}
+                {@const sizeStar = candidate.challenge && savedProgress?.sizePassed}
+                {@const label = [number, text.title, text.department,
+                  savedProgress && t(language, 'progress.assignmentComplete'),
+                  speedStar && t(language, 'progress.speedGoalMet'),
+                  sizeStar && t(language, 'progress.sizeGoalMet'),
+                ].filter(Boolean).join(' · ')}
+                <div class="level-row">
+                  <button class:current-level={index === selectedLevelIndex} class="level-node" data-testid={`level-${candidate.id}`} data-order={candidate.order}
+                    aria-label={label} title={label} aria-current={index === selectedLevelIndex ? 'step' : undefined}
+                    disabled={!unlockedLevels[index]} on:click={() => chooseLevel(index)}>
+                    <span class="node-number level-number" data-testid="level-number">
+                      {number}
+                      {#if savedProgress}
+                        <span class="level-stars" aria-hidden="true">
+                          <Star class="level-star-completion" size={11} fill="currentColor" data-testid="level-star-completion" />
+                          <Star class="level-star-speed" size={11} fill={speedStar ? 'currentColor' : 'none'} data-testid="level-star-speed" />
+                          <Star class="level-star-size" size={11} fill={sizeStar ? 'currentColor' : 'none'} data-testid="level-star-size" />
+                        </span>
+                      {/if}
                     </span>
+                    <span><strong>{text.title}</strong><small>{text.department}</small></span>
+                  </button>
+                  {#if availableStoryIds.includes(candidate.id)}
+                    {@const replayLabel = t(language, 'storyReplay', { level: number, title: text.title })}
+                    <button
+                      class="level-replay"
+                      data-testid={`story-replay-${candidate.id}`}
+                      aria-haspopup="dialog"
+                      aria-label={replayLabel}
+                      title={replayLabel}
+                      disabled={running || stepping}
+                      on:click={() => { storyWindow = { mode: 'replay', levelId: candidate.id }; }}
+                    >
+                      <MessageCircle size={15} aria-hidden="true" />
+                    </button>
                   {/if}
-                </span>
-                <span><strong>{text.title}</strong><small>{text.department}</small></span>
-              </button>
-            {/each}
-          </div>
-        </section>
-      {/each}
-      <button
-        class="level-node story-archive-node"
-        data-testid="open-story-archive"
-        aria-haspopup="dialog"
-        aria-label={t(language, 'storyArchive')}
-        title={t(language, 'storyArchive')}
-        disabled={running || stepping}
-        on:click={() => { storyWindow = { mode: 'archive', levelId: null }; }}
-      >
-        <span class="node-number" aria-hidden="true"><Archive size={16} /></span>
-        <span><strong>{t(language, 'storyArchive')}</strong></span>
-      </button>
+                </div>
+              {/each}
+            </div>
+          </section>
+        {/each}
+      </div>
     </aside>
 
     <section class="main-column">
-      <div class="mission-card">
+      <div class="mission-card" bind:offsetHeight={missionHeight}>
         <div class="mission-summary">
           <span class="eyebrow">{t(language, 'mission')} {String(level.order).padStart(2, '0')} / {displayLevel.department}</span>
           <h1 bind:this={missionHeading} tabindex="-1" data-testid="current-mission" data-level-id={level.id} data-legacy={level.legacy ?? false}>{displayLevel.title}</h1>
@@ -1301,9 +1383,15 @@
         </div>
       </div>
 
-      <div class="scene-card" data-testid="scene-card" class:arrival={arrival && !reducedMotion} style:--chapter-accent={chapter.accent}>
-        {#key `${activeProfile?.id ?? 'preview'}-${level.id}-${roundSeed}`}
+      <div class="scene-card" data-testid="scene-card" class:arrival={arrival && !reducedMotion} style:--chapter-accent={chapter.accent}
+        bind:this={sceneCard} bind:offsetHeight={cardHeight} style:--card-height={`${cardHeight}px`} style:--footer-height={`${footerHeight}px`}>
+        {#key `${activeProfile?.id ?? 'preview'}-${level.id}-${roundSeed}-${compactOffice}`}
           <OfficeScene
+            canEditMemory={!loadingProgram && !retryProgramLoad}
+            memoryNames={activeProgram.memoryNames}
+            onEditMemory={() => { if (running) paused = true; }}
+            onSaveMemory={setMemoryName}
+            compact={compactOffice}
             {level} {events} {reducedMotion} {language} {running} paused={paused || (profilesOpen && (running || stepping))} {playbackId} {snapshot} {rewindFrom}
             playbackSpeed={stepping ? 1 : playbackSpeed}
             showWorkerHint={workerHintEligible}
@@ -1313,53 +1401,57 @@
             onPlaybackComplete={finishPlayback} onEventPlayed={trackPlayback} onInstructionStarted={highlightInstruction}
           />
         {/key}
-        <div class="scene-controls">
-          <div class="transport-bar">
-            <PlaybackSplitButton
-              {language}
-              action={running && !paused ? 'pause' : paused || canResumeFromPosition ? 'resume' : 'run'}
-              disabled={walkthroughPractice !== null || stepping || loadingProgram || Boolean(retryProgramLoad)}
-              speed={playbackSpeed}
-              bind:primaryButton={runButton}
-              onPlaybackAction={handlePlaybackAction}
-              onSpeedChange={changePlaybackSpeed}
-            />
-            <button class="secondary-button" data-testid="previous-step" on:click={stepBack} disabled={position === 0 || stepping}>|◂ {t(language, 'previousStep')}</button>
-            <button class="secondary-button" data-testid="step-program" data-walkthrough-anchor="step" bind:this={stepButton} on:click={stepProgram} disabled={!canStep}>▸| {t(language, 'step')}</button>
-            <button class="secondary-button" data-testid="reset-program" on:click={resetRun}>↺ {t(language, 'reset')}</button>
-            {#if levelConfig.testPlan}
-              <button class="secondary-button" data-testid="new-packages" on:click={newPackages} disabled={walkthroughPractice !== null}>{t(language, 'newPackages')}</button>
-            {/if}
-          </div>
-          {#if playbackStepLimit}
-            {@const stepLimitMessage = playbackStepLimit === 'visible' ? 'playbackVisibleStepLimit' : 'playbackHiddenStepLimit'}
-            <div class="playback-warning">
-              <p class="error-copy" role="alert" data-testid="playback-step-limit" data-test-scope={playbackStepLimit} data-message-id={stepLimitMessage}>
-                {t(language, stepLimitMessage)}
-              </p>
-              {#if playbackStepLimit === 'visible' && position < history.length - 1}
-                <button type="button" class="secondary-button" data-testid="playback-final-state" on:click={showFinalState}>
-                  {t(language, 'showFinalState')}
-                </button>
+        <div class="scene-footer" class:controls-only={cardHeight + 24 > viewportHeight} bind:offsetHeight={footerHeight}>
+          <div class="scene-controls">
+            <div class="transport-bar">
+              <PlaybackSplitButton
+                {language}
+                action={running && !paused ? 'pause' : paused || canResumeFromPosition ? 'resume' : 'run'}
+                disabled={walkthroughPractice !== null || stepping || loadingProgram || Boolean(retryProgramLoad)}
+                speed={playbackSpeed}
+                bind:primaryButton={runButton}
+                onPlaybackAction={handlePlaybackAction}
+                onSpeedChange={changePlaybackSpeed}
+              />
+              <button class="secondary-button" data-testid="previous-step" on:click={stepBack} disabled={position === 0 || stepping}>|◂ {t(language, 'previousStep')}</button>
+              <button class="secondary-button" data-testid="step-program" data-walkthrough-anchor="step" bind:this={stepButton} on:click={stepProgram} disabled={!canStep}>▸| {t(language, 'step')}</button>
+              <button class="secondary-button" data-testid="reset-program" on:click={resetRun}>↺ {t(language, 'reset')}</button>
+              {#if levelConfig.testPlan}
+                <button class="secondary-button" data-testid="new-packages" on:click={newPackages} disabled={walkthroughPractice !== null}>{t(language, 'newPackages')}</button>
               {/if}
             </div>
-          {/if}
-          {#if history.length > 1}
-            {@const current = history[position]?.state.steps ?? 0}
-            {@const total = history[history.length - 1].state.steps}
-            <label class="timeline">
-              <span>{t(language, 'timeline')}</span>
-              <input type="range" min="0" max={history.length - 1} step="1" value={position} on:input={seek} bind:this={playbackTimeline}
-                aria-label={t(language, 'timeline')} aria-valuetext={t(language, 'timelineSteps', { current, total })} data-testid="playback-timeline" />
-              <span aria-hidden="true" data-testid="playback-step-count" data-steps={current}>{current} / {total}</span>
-            </label>
-          {/if}
+            {#if playbackStepLimit}
+              {@const stepLimitMessage = playbackStepLimit === 'visible' ? 'playbackVisibleStepLimit' : 'playbackHiddenStepLimit'}
+              <div class="playback-warning">
+                <p class="error-copy" role="alert" data-testid="playback-step-limit" data-test-scope={playbackStepLimit} data-message-id={stepLimitMessage}>
+                  {t(language, stepLimitMessage)}
+                </p>
+                {#if playbackStepLimit === 'visible' && position < history.length - 1}
+                  <button type="button" class="secondary-button" data-testid="playback-final-state" on:click={showFinalState}>
+                    {t(language, 'showFinalState')}
+                  </button>
+                {/if}
+              </div>
+            {/if}
+            {#if history.length > 1}
+              {@const current = history[position]?.state.steps ?? 0}
+              {@const total = history[history.length - 1].state.steps}
+              <label class="timeline">
+                <span>{t(language, 'timeline')}</span>
+                <input type="range" min="0" max={history.length - 1} step="1" value={position} on:input={seek} bind:this={playbackTimeline}
+                  aria-label={t(language, 'timeline')} aria-valuetext={t(language, 'timelineSteps', { current, total })} data-testid="playback-timeline" />
+                <span aria-hidden="true" data-testid="playback-step-count" data-steps={current}>{current} / {total}</span>
+              </label>
+            {/if}
+          </div>
+          <ChapterMotif {chapter} {language} completed={completedLevels} />
         </div>
-        <ChapterMotif {chapter} {language} completed={completedLevels} />
       </div>
     </section>
 
-    <aside class="right-column">
+    <aside class="right-column" bind:offsetHeight={rightColumnHeight} style:--column-height={`${rightColumnHeight}px`}
+      class:playback={history.length > 1 && walkthroughStep === null}
+      style:--scene-bottom={`${missionHeight + cardHeight}px`}>
       {#if !loadingProgram && !retryProgramLoad}
       {#key activeProgram.id}
         <div
@@ -1371,7 +1463,7 @@
           style:left={workflowPosition ? `${workflowPosition.x}px` : undefined}
           style:top={workflowPosition ? `${workflowPosition.y}px` : undefined}
         >
-          <ProgramEditor program={activeProgram} availableOps={level.availableOps} memorySlots={level.memorySlots} allowIndirect={level.allowIndirect} {activeInstructionId} onChange={updateProgram} onDialogDismiss={showResultWhenReady} onWorkflowPointerDown={startWorkflowDrag} onWorkflowPointerMove={moveWorkflowPanel} onWorkflowPointerUp={stopWorkflowDrag} onWorkflowKeyDown={nudgeWorkflowPanel} {language} {reducedMotion} walkthroughActive={walkthroughStep !== null}
+          <ProgramEditor bind:this={programEditor} program={activeProgram} availableOps={level.availableOps} memorySlots={level.memorySlots} warehouseGrid={level.warehouseGrid} allowIndirect={level.allowIndirect} {activeInstructionId} onChange={updateProgram} onDialogDismiss={showResultWhenReady} onWorkflowPointerDown={startWorkflowDrag} onWorkflowPointerMove={moveWorkflowPanel} onWorkflowPointerUp={stopWorkflowDrag} onWorkflowKeyDown={nudgeWorkflowPanel} {language} {reducedMotion} walkthroughActive={walkthroughStep !== null}
             practiceInstruction={walkthroughStep === 'insert' || walkthroughStep === 'execute' ? walkthroughInstruction : undefined} />
         </div>
         <ControlReport program={activeProgram} {level} {result} {failure} {language} onApply={applySource} />
@@ -1401,9 +1493,6 @@
     sceneId={storyWindow.levelId}
     replay={storyWindow.mode === 'replay'}
     prologueMode={storyWindow.mode === 'prologue' ? (storyWindow.replay ? 'replay' : 'start') : null}
-    unlockedIds={availableStoryIds}
-    onReplay={(id) => { storyWindow = { mode: 'replay', levelId: id }; }}
-    onBack={() => { storyWindow = { mode: 'archive', levelId: null }; }}
     onContinue={acknowledgeScene}
     onClose={closeStory}
   />
@@ -1412,6 +1501,7 @@
 {#if !profilesOpen && !(walkthroughPending && selectedLevelIndex === 0) && showAssignmentIntro && (introducedCommands.length || levelConfig.introHint)}
   <CommandGuide
     availableOps={introducedCommands}
+    allowIndirect={levelConfig.allowIndirect}
     {language}
     introduction
     introHint={levelConfig.introHint?.[language]}
@@ -1441,6 +1531,7 @@
       ? 'storyEndScene'
       : seenScenes.includes(level.id) ? 'nextLevel' : 'storyAfterResult')}
     onClose={closeResultModal}
+    onUseTestData={useTestData}
     onContinue={goToNextLevel}
   />
 {/if}

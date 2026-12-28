@@ -81,7 +81,7 @@ test('cancels empty and changed comments and restores an enabled editor control'
   await add.press('Enter');
   await draft.fill('Original');
   await dialog.getByTestId('save-comment').press('Enter');
-  await expect(add).toBeDisabled();
+  await expect(add).toBeEnabled();
   await expect(edit).toBeFocused();
 
   await edit.press('Enter');

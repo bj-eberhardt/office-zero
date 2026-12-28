@@ -49,7 +49,7 @@
       [3,3,2,3]
     ]
   },
-  "challenge": { "size": 16, "speed": 88 },
+  "challenge": { "size": 15, "speed": 86 },
   "examples": [
     { "inbox": [3, 3, 2, 1], "outbox": ["R", "K", "M", "M"] },
     { "inbox": [3, 3, 2, 3], "outbox": ["R", "K", "M", "M", "R", "K"] }

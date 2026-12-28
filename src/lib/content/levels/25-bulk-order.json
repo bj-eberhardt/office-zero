@@ -16,6 +16,20 @@
     }
   },
   "legacy": false,
+  "additionalHints": [
+    {
+      "de": "Speichere die Menge und addiere sie zu sich selbst. Verdopple das Ergebnis noch zweimal. So kommst du über das Doppelte und Vierfache zum Achtfachen.",
+      "en": "Store the quantity and add it to itself. Double the result twice more. That takes you from twice the quantity to four times and then eight times."
+    },
+    {
+      "de": "Zerlege 40 in 32 + 8. Speichere das Achtfache für den Zuschlag. Verdopple es zweimal zum 32-Fachen und addiere das gespeicherte Achtfache. Für die Menge 2 ergibt das 64 + 16 = 80.",
+      "en": "Split 40 into 32 + 8. Save eight times the quantity for the surcharge. Double it twice to get 32 times the quantity, then add the saved surcharge. For a quantity of 2, that gives you 64 + 16 = 80."
+    },
+    {
+      "de": "Gib zuerst den Gesamtpreis aus. Lade danach den gespeicherten Zuschlag und gib ihn als zweites Paket aus.",
+      "en": "Output the total price first. Then load the saved surcharge and send it out as the second package."
+    }
+  ],
   "source": {
     "game": "Human Resource Machine",
     "level": 12,

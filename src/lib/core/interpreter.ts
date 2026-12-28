@@ -1,4 +1,4 @@
-import { jumpTargetIndex } from './jumpTargets';
+import { jumpTargetIndex, programEnd } from './jumpTargets';
 import { value } from './types';
 import type {
   EvaluationResult,
@@ -181,7 +181,10 @@ export function step(program: Program, state: MachineState): { state: MachineSta
       const calculation = applyArithmetic(instruction.op, hands, operand, state.pc);
       if (isSimulationError(calculation)) return fail(calculation);
       next.hands = calculation;
-      events.push({ type: 'arithmeticPerformed', operation: instruction.op, address, left: hands, right: operand, result: next.hands });
+      events.push(
+        { type: 'workerMoved', target: `memory-${address}` },
+        { type: 'arithmeticPerformed', operation: instruction.op, address, left: hands, right: operand, result: next.hands },
+      );
       advance();
       break;
     }
@@ -215,15 +218,24 @@ export function step(program: Program, state: MachineState): { state: MachineSta
       const current = readMemory(next, address, state.pc);
       if (isSimulationError(current)) return fail(current);
       if (current.kind !== 'number') return fail(error('invalid-value-type', state.pc));
-      const changed = current.value + (instruction.op === 'bumpUp' ? 1 : -1);
+      const delta = instruction.op === 'bumpUp' ? 1 : -1;
+      const changed = current.value + delta;
       next.memory[address] = { kind: 'number', value: changed };
       next.hands = next.memory[address];
-      events.push({ type: 'valueStored', address, value: next.hands }, { type: 'handsChanged', value: next.hands });
+      events.push(
+        { type: 'workerMoved', target: `memory-${address}` },
+        { type: 'valueStored', address, value: next.hands, delta },
+        { type: 'handsChanged', value: next.hands },
+      );
       advance();
       break;
     }
   }
 
+  if (next.pc === program.instructions.length && instruction.operand === programEnd) {
+    if (next.inboxIndex < next.inbox.length) return fail(error('program-ended-early', next.pc));
+    next.status = 'completed';
+  }
   return { state: next, events };
 }
 

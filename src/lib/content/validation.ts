@@ -141,6 +141,11 @@ function validateLevelChallengeAndExamples(level: Partial<LevelConfig>) {
 
 function validateLevelOperationsAndMemory(level: Partial<LevelConfig>) {
   const memorySlots = level.memorySlots;
+  const grid = level.warehouseGrid;
+  if (grid !== undefined && (!isRecord(grid)
+    || !Number.isInteger(grid.columns) || grid.columns < 1 || grid.columns > 5
+    || !Number.isInteger(grid.rows) || grid.rows < 1 || grid.rows > 5
+    || !Array.isArray(memorySlots) || memorySlots.some(address => address >= grid.columns * grid.rows))) return false;
   return Array.isArray(level.availableOps)
     && level.availableOps.every((op) => typeof op === 'string' && ops.has(op as OpCode))
     && Array.isArray(memorySlots)

@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures';
-import { expectOrder, openWorkspace, seedProgress } from './helpers';
+import { disableSolutionAutoload, expectOrder, openWorkspace, seedProgress } from './helpers';
 
 test('opens the first mission and clears every command from the workflow', async ({ page }) => {
   await openWorkspace(page);
@@ -192,6 +192,67 @@ test('floats and minimizes the workflow panel only when the desktop layout no lo
   await expect(page.getByTestId('control-report')).toBeVisible();
 });
 
+test('points a newly appended zero jump at the next row', async ({ page }) => {
+  await page.goto('/?debug=1');
+  await disableSolutionAutoload(page);
+  await page.getByTestId('level-08-the-zero-point').click();
+  await page.getByTestId('command-input').click();
+
+  await page.getByTestId('command-jumpZero').click();
+
+  await expect(page.getByTestId('jump-arrow')).toHaveAttribute('data-target-line', '3');
+});
+
+test('points a negative jump at the row following its drop position', async ({ page }) => {
+  await page.goto('/?debug=1');
+  await disableSolutionAutoload(page);
+  await page.getByTestId('level-11-adjustment-entries').click();
+  await page.getByTestId('command-input').click();
+  await page.getByTestId('command-output').click();
+
+  await page.getByTestId('command-jumpNegative').dragTo(page.getByTestId('program-row').last(), {
+    targetPosition: { x: 8, y: 3 },
+  });
+
+  await expect(page.getByTestId('program-row').nth(1)).toHaveAttribute('data-op', 'jumpNegative');
+  await expect(page.getByTestId('jump-arrow')).toHaveAttribute('data-target-line', '3');
+});
+
+test('targets the end after comments and appends commands behind the arrow', async ({ page }) => {
+  await seedProgress(page, '01-the-intake-switch');
+  await page.goto('/');
+  await page.getByTestId('level-02-the-recurring-file').click();
+  await page.getByTestId('command-jump').click();
+  for (const text of ['one', 'two']) {
+    await page.getByTestId('command-comment').click();
+    await page.getByTestId('comment-dialog-textarea').fill(text);
+    await page.getByTestId('save-comment').click();
+  }
+  const comments = page.getByTestId('comment-row');
+  await expect(comments.last()).toHaveAttribute('data-row-position', '2');
+
+  const handle = page.getByTestId('jump-handle');
+  await handle.hover();
+  const row = (await comments.last().boundingBox())!;
+  await page.mouse.down();
+  await page.mouse.move(row.x + row.width / 2, row.y + row.height + 3);
+  await page.mouse.up();
+  const arrow = page.getByTestId('jump-arrow');
+  await expect(arrow).toHaveAttribute('data-target-line', '4');
+  await handle.press('ArrowUp');
+  await handle.press('ArrowUp');
+  await expect(arrow).toHaveAttribute('data-target-line', '2');
+  await handle.press('ArrowDown');
+  await handle.press('ArrowDown');
+  await page.getByTestId('command-input').dragTo(page.getByTestId('program-drop-end'));
+  await expect(page.getByTestId('program-row').last()).toHaveAttribute('data-row-position', '3');
+  await expect(arrow).toHaveAttribute('data-target-line', '4');
+  await page.getByTestId('program-undo').click();
+  await expect(arrow).toHaveAttribute('data-target-line', '4');
+  await page.reload();
+  await expect(page.getByTestId('jump-arrow')).toHaveAttribute('data-target-line', '4');
+});
+
 test('drags a curved jump arrow to the edge before a command and saves its target', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await seedProgress(page, '01-the-intake-switch');
@@ -234,13 +295,50 @@ test('drags a curved jump arrow to the edge before a command and saves its targe
   await expect(arrow).toHaveAttribute('data-target-line', '2');
 
   await rows.nth(1).getByTestId('instruction-handle').press('ArrowUp');
-  await expect(arrow).toHaveAttribute('data-target-line', '1');
+  await expect(arrow).toHaveAttribute('data-target-line', '3');
   await expect(rows.first()).toHaveAttribute('data-op', 'output');
   await page.reload();
-  await expect(arrow).toHaveAttribute('data-target-line', '1');
+  await expect(arrow).toHaveAttribute('data-target-line', '3');
   await page.getByTestId('program-undo').click();
   await expect(arrow).toHaveAttribute('data-target-line', '2');
+  await expect(rows.first()).toHaveAttribute('data-op', 'input');
 });
+
+for (const width of [1024, 1440, 390]) {
+  test(`scrolls a long workflow while holding a jump at either edge at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 660 });
+    await seedProgress(page, '01-the-intake-switch');
+    await page.goto('/');
+    await page.getByTestId('level-02-the-recurring-file').click();
+    await page.getByTestId('control-report-toggle').click();
+    await page.getByTestId('officezero-program-source').fill('JUMP a\na:\n' + 'INPUT\nOUTPUT\n'.repeat(20));
+    await page.getByTestId('officezero-program-apply').click();
+    await page.getByTestId('control-report-toggle').click();
+    const panel = page.getByTestId('workflow-panel');
+    const arrow = page.getByTestId('jump-arrow');
+    const snap = page.getByTestId('jump-snap-edge');
+    await expect(arrow).toHaveAttribute('data-target-line', '2');
+    await panel.evaluate(element => element.scrollTop = 0);
+    await page.getByTestId('jump-handle').hover();
+    const bounds = (await panel.boundingBox())!;
+    const x = bounds.x + bounds.width - 50;
+    const bottom = Math.min(page.viewportSize()!.height, bounds.y + bounds.height) - 8;
+    await page.mouse.down();
+    await page.mouse.move(x, bottom);
+    await expect(snap).toHaveAttribute('data-target-line', '42');
+    await page.mouse.up();
+    await expect(arrow).toHaveAttribute('data-target-line', '42');
+
+    await page.getByTestId('jump-arrowhead').hover();
+    await page.mouse.down();
+    const top = Math.max(0, (await panel.boundingBox())!.y);
+    await page.mouse.move(x, top + 8);
+    await expect(snap).toHaveAttribute('data-target-line', '1');
+    await page.mouse.up();
+    await expect(arrow).toHaveAttribute('data-target-line', '1');
+    await expect(page.getByTestId('program-row').first()).toBeInViewport();
+  });
+}
 
 test('gives new jumps distinct labels and colors even when they share a target', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });

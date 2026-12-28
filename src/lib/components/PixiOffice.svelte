@@ -1,21 +1,27 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import { Application, Container, Graphics, Text, type Ticker } from 'pixi.js';
+  import { AlphaFilter, Application, Container, Graphics, Text, type Ticker } from 'pixi.js';
   import { gsap } from 'gsap';
-  import type { InitialMemory, Language, LevelDefinition, MachineState, OfficeSceneState, PackageValue, SimulationEvent } from '#lib/core/types';
+  import { memoryNameLimit } from '#lib/core/programText';
+  import type { InitialMemory, Language, LevelDefinition, MachineState, MemoryNames, OfficeSceneState, PackageValue, SimulationEvent } from '#lib/core/types';
+  import { warehouseRows } from '#lib/content/warehouseGrid';
   import { t } from '#lib/content/i18n';
   import type { WorkerVariant } from '#lib/persistence/workerPreference';
   import type { PlaybackSpeed } from '#lib/playbackSpeed';
   import ConveyorBelt, { CONVEYOR_ROLLER_END } from './ConveyorBelt.svelte';
   import { createPneumaticPostArtwork } from './sprites/pneumaticPostArtwork';
+  import TextEditDialog from './TextEditDialog.svelte';
   import { createWorkerArtwork } from './sprites/workerArtwork';
 
   type MoveTarget = Extract<SimulationEvent, { type: 'workerMoved' }>['target'];
   type Snapshot = { state: MachineState; target: MoveTarget | null };
 
+  export let memoryNames: MemoryNames = {};
+  export let canEditMemory = true;
+  export let onEditMemory: () => void = () => {};
+  export let onSaveMemory: (address: number, name: string) => void = () => {};
   export let level: LevelDefinition;
   export let mode: 'game' | 'preview' = 'game';
-  export let previewText = '';
   export let compact = false;
   export let onPreviewCommand: (command: 'input' | 'output' | null) => void = () => {};
   export let events: SimulationEvent[] = [];
@@ -36,7 +42,8 @@
   export let snapshot: Snapshot | null = null;
   export let rewindFrom: (Snapshot & { events: SimulationEvent[] }) | null = null;
 
-  const WORLD_WIDTH = compact ? 760 : 1200;
+  const compactWidth = level.warehouseGrid ? 1040 : 760;
+  const WORLD_WIDTH = compact ? compactWidth : 1200;
   const WORLD_HEIGHT = 580;
   const INPUT_X = compact ? 116 : 138;
   const OUTPUT_X = WORLD_WIDTH - INPUT_X;
@@ -59,6 +66,8 @@
   const BLINK_INTERVAL = 4700;
   const BLINK_DURATION = 135;
   const WINK_DURATION = 200;
+  const WORKER_FADE_HOLD_SECONDS = 2;
+  const WORKER_MEMORY_OFFSET_Y = 28;
   const SLOT_POSITIONS = [
     { address: 0, x: 420, y: 205 },
     { address: 1, x: 600, y: 205 },
@@ -69,16 +78,32 @@
   ];
   $: denseMemory = level.memorySlots.length > SLOT_POSITIONS.length;
   $: pneumaticPost = level.environment === 'accounting';
-  $: memorySlots = level.memorySlots.map((address, index) => ({
-    ...(denseMemory ? { x: 352 + index % 5 * 124, y: 158 + Math.floor(index / 5) * 55 } : SLOT_POSITIONS[index]),
+  $: warehouse = level.warehouseGrid ? warehouseRows(level.warehouseGrid) : [];
+  $: memorySlots = warehouse.length ? warehouse.flatMap((row, index) =>
+    row.map((address, column) => ({
+      address,
+      x: WORLD_WIDTH / 2 + (column - (row.length - 1) / 2) * (compact ? 114 : 146),
+      y: 162 + index * 63,
+    }))) : level.memorySlots.map((address, index) => ({
+    ...(denseMemory ? { x: 368 + index % 5 * 116, y: 158 + Math.floor(index / 5) * 55 } : SLOT_POSITIONS[index]),
     address,
   }));
+
+  let editingAddress: number | null = null;
+  let boardScale = 1;
+
+  function saveName(name: string) {
+    if (editingAddress !== null) onSaveMemory(editingAddress, name);
+    editingAddress = null;
+  }
 
   let host: HTMLDivElement;
   let workerAnchor: HTMLDivElement;
   let app: Application;
   let world: Container;
   let worker: Container;
+  const workerFade = new AlphaFilter();
+  let workerFading = false;
   let workerArtwork: ReturnType<typeof createWorkerArtwork> | undefined;
   let anchorX = Number.NaN;
   let anchorY = Number.NaN;
@@ -91,11 +116,14 @@
   let memoryPackages = new Map<number, Container>();
   let visibleMemory: InitialMemory = {};
   let addressMarks: Graphics | null = null;
+  let memoryFrame: Graphics;
+  let highlightedMemory: number | null = null;
   let outputPackages: Container[] = [];
   let heldPackage: Container | null = null;
   let calculationPackages: Container | null = null;
   let calculation: [PackageValue, '+' | '−' | '%', PackageValue] | null = null;
   let calculationAnnouncement = '';
+  let bumpSign = '';
   let inputCursor = 0;
   let outputCursor = 0;
   let exitingOutputIndex: number | null = null;
@@ -171,7 +199,14 @@
   }
 
   function drawMemorySlot(address: number, x: number, y: number) {
-    const height = denseMemory ? 46 : 60;
+    if (warehouse.length && !level.memorySlots.includes(address)) {
+      world.addChild(new Graphics().roundRect(x - 52, y - 23, 104, 46, 8).stroke({ color: 0x829895, width: 1 }));
+      const number = textItem(String(address), x, y, { fill: 0xb9cacc, fontSize: 23, fontFamily: 'monospace' });
+      number.anchor.set(0.5);
+      world.addChild(number);
+      return;
+    }
+    const height = denseMemory || warehouse.length ? 46 : 60;
     const slot = new Graphics().roundRect(x - 52, y - height / 2, 104, height, 8).fill(0x172326).stroke({ color: 0x8b9b97, width: 2 });
     world.addChild(slot);
     world.addChild(textItem(String(address), x - 45, y - height / 2 + 5, { fill: 0xb9cacc, fontSize: 15, fontFamily: 'monospace' }));
@@ -198,6 +233,24 @@
     anchorX = x;
     anchorY = y;
     workerAnchor.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
+  }
+
+  function pulseWorker(event: PointerEvent) {
+    if (event.pointerType !== 'mouse' || !memorySlots.length || workerFading || prefersReducedMotion()) return;
+    workerFading = true;
+    workerFade.enabled = true;
+    gsap.to(workerFade, {
+      alpha: .15,
+      duration: .24,
+      ease: 'sine.inOut',
+      repeat: 1,
+      repeatDelay: WORKER_FADE_HOLD_SECONDS,
+      yoyo: true,
+      onComplete: () => {
+        workerFade.enabled = false;
+        workerFading = false;
+      },
+    });
   }
 
   function updateWorkerFrame(ticker: Ticker) {
@@ -232,7 +285,10 @@
     });
     if (!current.memorySlots.length) return summary;
     const slots = current.memorySlots.map((slot) => `${slot}: ${memory[slot] ?? t(language, 'emptyMemorySlot')}`);
-    return `${summary} ${t(language, 'officeMemorySummary', { memory: slots.join(', ') })}`;
+    const layout = current.warehouseGrid ? t(language, 'warehouseLayout', {
+      rows: warehouseRows(current.warehouseGrid).map(row => row.join(', ')).join(' / '),
+    }) : '';
+    return `${summary} ${layout} ${t(language, 'officeMemorySummary', { memory: slots.join(', ') })}`;
   }
 
   function initializeState(inputValues: PackageValue[]) {
@@ -271,7 +327,7 @@
     outputCursor = 0;
     exitingOutputIndex = null;
     outputPhase = null;
-    currentTarget = null;
+    markTarget(null);
     heldPackage = null;
     memoryPackages.clear();
     visibleMemory = {};
@@ -279,9 +335,7 @@
     inputPackages.forEach((item) => {
       if (!item.destroyed) item.destroy({ children: true });
     });
-    const values = mode === 'preview'
-      ? Array.from({ length: MAX_VISIBLE }, (_, index) => previewCharacter(index))
-      : visibleInputValues();
+    const values = visibleInputValues();
     inputPackages = values.map(drawInputPackage);
     if (worker) worker.position.set(WORKER_HOME.x, WORKER_HOME.y);
     initializeState(values);
@@ -294,20 +348,8 @@
     return item;
   }
 
-  function previewCharacter(index: number) {
-    return previewText.charAt(index % previewText.length);
-  }
-
-  function refillPreviewBelt() {
-    const index = inputCursor + MAX_VISIBLE;
-    const value = previewCharacter(index);
-    inputPackages.shift();
-    inputPackages.push(drawInputPackage(value, MAX_VISIBLE));
-    sceneState.inputPackages.shift();
-    sceneState.inputPackages.push({ id: `input-${index}`, value, lane: 'input', index, status: 'queued' });
-  }
-
-  function drawMemoryPackage(address: number, value: PackageValue, origin = targetPosition(`memory-${address}`)) {
+  function drawMemoryPackage(address: number, value: PackageValue) {
+    const origin = targetPosition(`memory-${address}`);
     memoryPackages.get(address)?.destroy({ children: true });
     const item = packageBox(value, origin.x, origin.y);
     world.addChildAt(item, world.getChildIndex(worker));
@@ -318,9 +360,9 @@
 
   function restoreSnapshot(frame: Snapshot) {
     const { state, target } = frame;
-    currentTarget = target;
+    markTarget(target);
     if (target) {
-      const { x, y } = targetPosition(target);
+      const { x, y } = workerStop(target);
       worker.position.set(x, y);
     }
     inputCursor = state.inboxIndex;
@@ -377,12 +419,34 @@
     return memorySlots.find((slot) => slot.address === address) ?? { x: 600, y: 300 };
   }
 
-  async function moveWorker(target: 'input' | 'output' | `memory-${number}`) {
+  function markTarget(target: MoveTarget | null) {
     currentTarget = target;
-    sceneState.activeTarget = target;
-    const destination = targetPosition(target);
+    highlightedMemory = target?.startsWith('memory-') ? Number(target.slice(7)) : null;
+    if (!memoryFrame) return;
+    memoryFrame.visible = highlightedMemory !== null;
+    if (target && memoryFrame.visible) {
+      const slot = targetPosition(target);
+      memoryFrame.position.set(slot.x, slot.y);
+    }
+  }
+
+  function workerStop(target: MoveTarget | null) {
+    if (!target) return WORKER_HOME;
+    const position = targetPosition(target);
+    if (!target.startsWith('memory-')) return position;
+    return { x: position.x, y: position.y + WORKER_MEMORY_OFFSET_Y };
+  }
+
+  async function walkTo(target: MoveTarget | null) {
+    const { x, y } = workerStop(target);
     const duration = mode === 'preview' ? .7 : .32;
-    await tween(worker, { x: destination.x, y: destination.y, duration, ease: 'power2.inOut' });
+    await tween(worker, { x, y, duration, ease: 'power2.inOut' });
+  }
+
+  async function moveWorker(target: MoveTarget) {
+    markTarget(target);
+    sceneState.activeTarget = target;
+    await walkTo(target);
   }
 
   function transferPoint(lane: 'input' | 'output') {
@@ -419,7 +483,7 @@
         const store = from.events.find((event) => event.type === 'valueStored');
         const stored = store && memoryPackages.get(store.address);
         if (stored) {
-          await tween(stored, { x: worker.x, y: worker.y + HELD_Y, duration: .2, ease: 'power2.inOut' });
+          await tween(stored, { alpha: 0, duration: .2, ease: 'power2.inOut' });
         } else if (heldPackage && from.events.some((event) =>
           event.type === 'arithmeticPerformed' || event.type === 'valuePickedUp' || event.type === 'handsChanged',
         )) {
@@ -429,8 +493,8 @@
         }
       }
 
-      const { x, y } = to.target ? targetPosition(to.target) : WORKER_HOME;
-      if (worker.x !== x || worker.y !== y) await tween(worker, { x, y, duration: .32, ease: 'power2.inOut' });
+      const { x, y } = workerStop(to.target);
+      if (worker.x !== x || worker.y !== y) await walkTo(to.target);
       if (disposed || id !== appliedPlaybackId) return;
       resetVisualState();
       restoreSnapshot(to);
@@ -441,8 +505,7 @@
   }
 
   async function pickUpInput(value: PackageValue) {
-    // The preview keeps a rolling window. Game levels retain the full input for rewind.
-    const packageNode = inputPackages[mode === 'preview' ? 0 : inputCursor];
+    const packageNode = inputPackages[inputCursor];
     if (!packageNode) return;
     activeBelt = 'input';
     await tween(packageNode, { ...transferPoint('input'), duration: .14, ease: 'power1.in' });
@@ -452,11 +515,10 @@
     packageNode.position.set(0, HELD_Y);
     heldPackage?.destroy({ children: true });
     heldPackage = packageNode;
-    if (mode === 'preview') refillPreviewBelt();
     inputCursor += 1;
     sceneState.inputConsumed = inputCursor;
     sceneState.heldValue = value;
-    const remaining = mode === 'preview' ? inputPackages : inputPackages.slice(inputCursor, inputCursor + MAX_VISIBLE);
+    const remaining = inputPackages.slice(inputCursor, inputCursor + MAX_VISIBLE);
     remaining.forEach((item) => { item.visible = true; });
     await Promise.all(remaining.map((item, index) => tween(item, { y: INPUT_BOTTOM - index * PACKAGE_GAP, duration: 0.18, ease: 'power1.inOut' })));
     activeBelt = null;
@@ -473,6 +535,24 @@
     calculationPackages?.destroy({ children: true });
     calculationPackages = null;
     calculation = null;
+    bumpSign = '';
+  }
+
+  async function animateBump(address: number, delta: 1 | -1, result: PackageValue) {
+    const sign = delta === 1 ? '+1' : '-1';
+    calculationAnnouncement = `${visibleMemory[address]} ${sign} = ${result}`;
+    if (prefersReducedMotion()) return;
+
+    const badge = packageBox(sign, 0, HELD_Y, 'operator');
+    worker.addChild(badge);
+    calculationPackages = badge;
+    bumpSign = sign;
+    if (heldPackage) heldPackage.visible = false;
+    try {
+      await tween(badge, { y: HELD_Y - 14, duration: .45, ease: 'power1.out' });
+    } finally {
+      if (calculationPackages === badge) clearCalculation();
+    }
   }
 
   async function animateCalculation(event: Extract<SimulationEvent, { type: 'arithmeticPerformed' }>) {
@@ -485,11 +565,11 @@
       return;
     }
 
-    const slot = targetPosition(`memory-${event.address}`);
     const group = new Container();
-    const left = packageBox(event.left.value, 0, HELD_Y);
-    const sign = packageBox(operator, 0, HELD_Y, 'operator');
-    const right = packageBox(event.right.value, slot.x - worker.x, slot.y - worker.y);
+    group.position.y = HELD_Y;
+    const left = packageBox(event.left.value, 0, 0);
+    const sign = packageBox(operator, 0, 0, 'operator');
+    const right = packageBox(event.right.value, 0, 0);
     sign.alpha = 0;
     group.addChild(sign, left, right);
     worker.addChild(group);
@@ -500,7 +580,7 @@
       await Promise.all([
         tween(left, { x: -CALCULATION_GAP, duration: .16, ease: 'power2.out' }),
         tween(sign, { alpha: 1, duration: .16 }),
-        tween(right, { x: CALCULATION_GAP, y: HELD_Y, duration: .16, ease: 'power2.out' }),
+        tween(right, { x: CALCULATION_GAP, duration: .16, ease: 'power2.out' }),
       ]);
       if (calculationPackages !== group) return;
       calculation = [event.left.value, operator, event.right.value];
@@ -520,9 +600,9 @@
   }
 
   async function storeValue(address: number, value: PackageValue) {
-    const stored = drawMemoryPackage(address, value, { x: worker.x, y: worker.y + HELD_Y });
-    const slot = targetPosition(`memory-${address}`);
-    await tween(stored, { x: slot.x, y: slot.y, duration: 0.2, ease: 'power2.out' });
+    const stored = drawMemoryPackage(address, value);
+    stored.alpha = 0;
+    await tween(stored, { alpha: 1, duration: .2, ease: 'power2.out' });
     sceneState.activeTarget = `memory-${address}`;
   }
 
@@ -539,10 +619,7 @@
       }
       return tween(item, { y: item.y - PACKAGE_GAP, duration: OUTPUT_SHIFT_SECONDS, ease: 'none' });
     }));
-    if (full) {
-      outputPackages.shift()?.destroy({ children: true });
-      if (mode === 'preview') sceneState.outputPackages.shift();
-    }
+    if (full) outputPackages.shift()?.destroy({ children: true });
     exitingOutputIndex = null;
     activeBelt = null;
   }
@@ -550,7 +627,7 @@
   async function outputValue(value: PackageValue) {
     await advanceOutputBelt();
     outputPhase = 'deposit';
-    const expected = mode === 'preview' ? previewCharacter(outputCursor) : sceneState.expectedOutput[outputCursor];
+    const expected = sceneState.expectedOutput[outputCursor];
     const correct = value === expected;
     const variant = correct ? 'correct' : 'wrong';
     if (heldPackage) {
@@ -619,6 +696,7 @@
       return;
     }
     if (event.type === 'valueStored') {
+      if (event.delta !== undefined) await animateBump(event.address, event.delta, event.value.value);
       await storeValue(event.address, event.value.value);
       return;
     }
@@ -662,17 +740,23 @@
   }
 
   async function previewPackages() {
+    const input = visibleInputValues();
+    if (!input.length) return;
     try {
       while (!disposed && !prefersReducedMotion()) {
-        const value = sceneState.inputPackages[0].value;
-        onPreviewCommand('input');
-        await moveWorker('input');
-        await pickUpInput(value);
-        await pause(450);
-        onPreviewCommand('output');
-        await moveWorker('output');
-        await outputValue(value);
-        await pause(650);
+        for (const value of input) {
+          onPreviewCommand('input');
+          await moveWorker('input');
+          await pickUpInput(value);
+          await pause(450);
+          onPreviewCommand('output');
+          await moveWorker('output');
+          await outputValue(value);
+          await pause(650);
+        }
+        onPreviewCommand(null);
+        await tween(worker, { ...WORKER_HOME, duration: .45, ease: 'power2.inOut' });
+        resetVisualState();
       }
     } catch (error) {
       if (error !== cancelledPlayback) throw error;
@@ -700,6 +784,7 @@
         if (ready && reducedMotion) app.render();
         return;
       }
+      if (level.memorySlots.length) boardScale = scale;
       workerAnchor.style.width = `${66 * scale}px`;
       workerAnchor.style.height = `${86 * scale}px`;
       workerAnchor.style.setProperty('--worker-hint-max-width', `${WORLD_WIDTH * scale * .4}px`);
@@ -709,8 +794,15 @@
     resizeObserver.observe(host);
     drawOfficeFloor();
     memorySlots.forEach((slot) => drawMemorySlot(slot.address, slot.x, slot.y));
+    const frameHeight = denseMemory || warehouse.length ? 46 : 60;
+    memoryFrame = new Graphics().roundRect(-54, -frameHeight / 2 - 2, 108, frameHeight + 4, 9)
+      .stroke({ color: 0xffd28a, width: 4 });
+    memoryFrame.visible = false;
+    world.addChild(memoryFrame);
 
     worker = new Container({ ...WORKER_HOME });
+    workerFade.enabled = false;
+    worker.filters = [workerFade];
     world.addChild(worker);
     outputTrack = new Container();
     const outputMask = new Graphics().rect(0, OUTPUT_CLIP_TOP, WORLD_WIDTH, WORLD_HEIGHT - OUTPUT_CLIP_TOP).fill(0xffffff);
@@ -736,6 +828,8 @@
 
     destroyScene = () => {
       resizeObserver.disconnect();
+      gsap.killTweensOf(workerFade);
+      workerFade.destroy();
       workerArtwork?.view.destroy({ children: true, context: true });
       app.destroy(true, { children: true, texture: true });
       pneumaticArtwork?.destroy();
@@ -827,11 +921,13 @@
   style:aspect-ratio={`${WORLD_WIDTH} / ${WORLD_HEIGHT}`}
   style:--belt-width={`${BELT_WIDTH / WORLD_WIDTH * 100}%`}
   data-testid="office-stage"
+  data-compact={compact}
+  data-warehouse-positions={warehouse.length ? JSON.stringify(memorySlots) : undefined}
+  data-warehouse-rows={warehouse.length ? JSON.stringify(warehouse) : undefined}
   data-walkthrough-anchor="office"
   data-transport={pneumaticPost ? 'pneumatic-post' : 'conveyor'}
   data-animation-speed={playbackSpeed}
-  data-input-packages={JSON.stringify(mode === 'preview' ? sceneState?.inputPackages.map(item => item.value) : visibleInputValues(level))}
-  data-output-packages={mode === 'preview' ? JSON.stringify(sceneState?.outputPackages.map(item => item.value)) : undefined}
+  data-input-packages={JSON.stringify(visibleInputValues(level))}
   data-memory-slots={JSON.stringify(level.memorySlots)}
   data-memory-values={JSON.stringify(visibleMemory)}
   data-output-count={outputCursor}
@@ -839,6 +935,9 @@
   data-output-phase={outputPhase}
   data-calculation={calculation ? JSON.stringify(calculation) : ''}
   data-held-value={JSON.stringify(sceneState?.heldValue ?? null)}
+  data-worker-target={currentTarget ?? ''}
+  data-highlighted-memory={highlightedMemory ?? ''}
+  data-bump={bumpSign}
 >
   {#if !pneumaticPost}
     <ConveyorBelt
@@ -867,6 +966,46 @@
     role="img"
     aria-label={officeDescription(language, level, visibleMemory)}
   ></div>
+  {#if mode === 'game' && canEditMemory && level.memorySlots.length}
+    <div class="memory-controls" style:transform={`scale(${boardScale})`}>
+      {#each memorySlots as { address, x, y } (address)}
+        {#if level.memorySlots.includes(address)}
+          {@const name = memoryNames[address] ?? ''}
+          {@const title = t(language, 'memoryNameTitle', { address })}
+          <button
+            type="button"
+            class="memory-slot"
+            class:dense={denseMemory && !warehouse.length}
+            class:warehouse-slot={warehouse.length > 0}
+            data-testid="board-memory-{address}"
+            data-name={name}
+            aria-label={[title, name, visibleMemory[address] ?? t(language, 'emptyMemorySlot')].filter((part) => part !== '').join(', ')}
+            style:left="{x}px"
+            style:top="{y}px"
+            style:height={denseMemory || warehouse.length ? '46px' : '60px'}
+            on:click={() => {
+              onEditMemory();
+              editingAddress = address;
+            }}
+          >
+            {#if name}<span>{name}</span>{/if}
+          </button>
+        {/if}
+      {/each}
+    </div>
+    {#if editingAddress !== null}
+      <TextEditDialog
+        {language}
+        singleLine
+        title={t(language, 'memoryNameTitle', { address: editingAddress })}
+        initial={memoryNames[editingAddress] ?? ''}
+        limit={memoryNameLimit}
+        onCancel={() => editingAddress = null}
+        onSave={saveName}
+        onRemove={memoryNames[editingAddress] ? () => saveName('') : undefined}
+      />
+    {/if}
+  {/if}
   {#if mode === 'game'}
   <div class="worker-anchor" class:with-hint={workerHintVisible} bind:this={workerAnchor}>
     <button
@@ -875,6 +1014,8 @@
       hidden={!ready}
       data-testid="office-worker"
       data-variant={workerVariant}
+      data-fading={workerFading}
+      on:pointerenter={pulseWorker}
       data-environment={level.environment}
       aria-label={t(language, 'femaleWorker')}
       aria-pressed={workerVariant === 'female'}
@@ -909,6 +1050,34 @@
     background: radial-gradient(ellipse at 50% 30%, #2a3c40, #111b20 76%);
   }
   .canvas-layer { position: absolute; inset: 0; pointer-events: none; }
+  .memory-controls { position: absolute; top: 0; left: 0; transform-origin: top left; pointer-events: none; }
+  .memory-slot {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    width: 104px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    cursor: pointer;
+    pointer-events: auto;
+  }
+  .memory-slot:hover, .memory-slot:focus-visible { outline: 3px solid var(--mint); }
+  .memory-slot span {
+    position: absolute;
+    top: -6px;
+    right: 3px;
+    max-width: 72px;
+    padding: 0 3px;
+    border-radius: 2px;
+    background: #a9b8af;
+    color: #1b2929;
+    font: 13px/15px monospace;
+    white-space: pre;
+    overflow: hidden;
+  }
+  .memory-slot.warehouse-slot span { top: -11px; }
+  .memory-slot.dense span { top: -8px; line-height: 13px; }
   .worker-anchor {
     position: absolute;
     top: 0;

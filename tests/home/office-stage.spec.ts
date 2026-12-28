@@ -35,6 +35,12 @@ for (const operation of ['ADD', 'SUB'] as const) {
     const [stored, held] = JSON.parse((await stage.getAttribute('data-input-packages'))!);
     const result = operation === 'ADD' ? held + stored : held - stored;
     const expression = JSON.stringify([held, operation === 'ADD' ? '+' : '−', stored]);
+    // Sample every animation frame because the equation is visible for only 260 ms.
+    const expectCalculation = () => page.waitForFunction(
+      expected => document.querySelector('[data-testid="office-stage"]')?.getAttribute('data-calculation') === expected,
+      expression,
+      { timeout: 5000 },
+    );
     const step = page.getByTestId('step-program');
     const timeline = page.getByTestId('playback-timeline');
 
@@ -42,7 +48,9 @@ for (const operation of ['ADD', 'SUB'] as const) {
     await expect(step).toBeEnabled();
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await step.click();
-    await expect(stage).toHaveAttribute('data-calculation', expression);
+    await expectCalculation();
+    await expect(stage).toHaveAttribute('data-worker-target', 'memory-0');
+    await expect(stage).toHaveAttribute('data-highlighted-memory', '0');
     await expect(stage).toHaveAttribute('data-calculation', '');
     await expect(stage).toHaveAttribute('data-held-value', JSON.stringify(result));
     await expect(stage).toHaveAttribute('data-memory-values', JSON.stringify({ 0: stored }));
@@ -53,12 +61,13 @@ for (const operation of ['ADD', 'SUB'] as const) {
     await timeline.press('ArrowLeft');
     await expect(stage).toHaveAttribute('data-held-value', JSON.stringify(held));
     await timeline.press('End');
+    await expect(stage).toHaveAttribute('data-worker-target', 'memory-0');
     await expect(stage).toHaveAttribute('data-held-value', JSON.stringify(result));
     await expect(stage).toHaveAttribute('data-calculation', '');
 
     await timeline.press('ArrowLeft');
     await step.click();
-    await expect(stage).toHaveAttribute('data-calculation', expression);
+    await expectCalculation();
     await timeline.press('Home');
     await expect(stage).toHaveAttribute('data-calculation', '');
     await expect(stage).toHaveAttribute('data-held-value', 'null');
@@ -67,7 +76,7 @@ for (const operation of ['ADD', 'SUB'] as const) {
 
     await timeline.press('ArrowLeft');
     await step.click();
-    await expect(stage).toHaveAttribute('data-calculation', expression);
+    await expectCalculation();
     await page.getByTestId('reset-program').evaluate((button: HTMLButtonElement) => button.click());
     await expect(stage).toHaveAttribute('data-calculation', '');
     await expect(stage).toHaveAttribute('data-held-value', 'null');

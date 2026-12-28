@@ -7,20 +7,21 @@
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import { flip } from 'svelte/animate';
   import { onDestroy, tick } from 'svelte';
-  import { serializeProgramText } from '#lib/core/programText';
+  import { commentLimit, serializeProgramText } from '#lib/core/programText';
   import { formatMemoryOperand, needsMemoryOperand } from '#lib/core/types';
   import type { Instruction, Language, MemoryOperand, OpCode, Program, ProgramComment, ProgramSnapshot } from '#lib/core/types';
-  import { isJump, jumpTargetIndex, withJumpLabels } from '#lib/core/jumpTargets';
+  import { isJump, jumpRow, programEnd, programLines, targetAt, withJumpLabels, type ProgramLine } from '#lib/core/jumpTargets';
   import { descriptionFor, labelFor, t } from '#lib/content/i18n';
   import type { WalkthroughInstruction } from '#lib/content/walkthroughExercise';
   import CommandGuide from './CommandGuide.svelte';
-  import { trapDialogTab } from './dialogFocus';
+  import TextEditDialog from './TextEditDialog.svelte';
   import JumpConnections from './JumpConnections.svelte';
   import { jumpColor } from './jumpColors';
   import MemorySlotPicker from './MemorySlotPicker.svelte';
 
   export let program: Program;
   export let availableOps: OpCode[] = [];
+  export let warehouseGrid: import('#lib/core/types').LevelDefinition['warehouseGrid'] = undefined;
   export let memorySlots: number[] = [];
   export let allowIndirect = false;
   export let activeInstructionId: string | null = null;
@@ -43,15 +44,23 @@
   let dropIndex: number | null = null;
   let dropMidpoints: number[] = [];
   let list: HTMLDivElement;
+  let palette: HTMLDivElement;
+
+  export function revealCurrentInstruction() {
+    const row = list.querySelector('[aria-current="step"]');
+    if (!row) return;
+    const bounds = row.getBoundingClientRect();
+    const top = palette.getBoundingClientRect().bottom + 12;
+    if (bounds.top < top || bounds.bottom > window.innerHeight) {
+      window.scrollBy(0, bounds.top - top - 48);
+    }
+  }
   let jumpConnections: JumpConnections;
   let workflowMinimized = false;
   $: if (walkthroughActive) workflowMinimized = false;
   let copyStatus: 'copying' | 'programCopied' | 'programCopyFailed' | null = null;
   let copyFeedbackTimer: ReturnType<typeof setTimeout>;
-  let commentEditor: { comment: ProgramComment; isNew: boolean; trigger: HTMLButtonElement } | null = null;
-  let commentDraft = '';
-  let commentDialog: HTMLDialogElement;
-  let commentTextarea: HTMLTextAreaElement;
+  let commentEditor: { comment: ProgramComment; slot?: number; trigger: HTMLButtonElement } | null = null;
   let addCommentButton: HTMLButtonElement;
   let editorHeading: HTMLHeadingElement;
   $: undoStack = program.editHistory?.undo ?? [];
@@ -72,45 +81,38 @@
     return typeof operand === 'number' ? operand : memorySlots[0];
   }
 
-  function currentOrder() {
-    const instructions = labelledInstructions;
-    return instructions.map((instruction) => {
-      if (!isJump(instruction.op)) return instruction;
-      const target = instructions[jumpTargetIndex(instructions, instruction.operand)];
-      return target && target.id !== instruction.operand ? { ...instruction, operand: target.id } : instruction;
-    });
-  }
-
-  function snapshot(instructions = program.instructions, comments = programComments): ProgramSnapshot {
+  function snapshot(): ProgramSnapshot {
     return {
-      instructions: instructions.map((instruction) => ({ ...instruction })),
-      comments: comments.map((comment) => ({ ...comment })),
+      instructions: program.instructions,
+      memoryNames: program.memoryNames,
+      comments: programComments,
     };
   }
 
-  function applyEdit(instructions: Instruction[], comments: ProgramComment[], undo: ProgramSnapshot[], redo: ProgramSnapshot[]) {
-    onChange({ ...program, instructions, comments, editHistory: { undo, redo }, updatedAt: Date.now() });
+  function applyEdit(
+    instructions: Instruction[],
+    comments: ProgramComment[],
+    undo: ProgramSnapshot[],
+    redo: ProgramSnapshot[],
+    memoryNames = program.memoryNames,
+  ) {
+    onChange({ ...program, instructions, comments, memoryNames, editHistory: { undo, redo }, updatedAt: Date.now() });
   }
 
   function commit(instructions: Instruction[], comments = programComments) {
     applyEdit(withJumpLabels(instructions), comments, [...undoStack, snapshot()], []);
   }
 
-  $: baseRows = editorRows(labelledInstructions, programComments, null, null);
-  $: rows = editorRows(labelledInstructions, programComments, dragged, dropIndex);
+  $: lines = programLines(labelledInstructions, programComments);
+  $: baseRows = editorRows(lines, null, null);
+  $: rows = editorRows(lines, dragged, dropIndex);
 
-  function editorRows(instructions: Instruction[], comments: ProgramComment[], item: Dragged | null, slot: number | null): EditorRow[] {
-    const result: EditorRow[] = [];
-    for (let index = 0; index < instructions.length; index += 1) {
-      const instruction = instructions[index];
-      for (const comment of comments.filter(({ beforeInstructionId }) => beforeInstructionId === instruction.id)) {
-        result.push({ key: comment.id, kind: 'comment', comment, index: result.length, line: null, preview: false });
-      }
-      result.push({ key: instruction.id, kind: 'instruction', instruction, index: result.length, instructionIndex: index, line: index + 1, preview: false });
-    }
-    for (const comment of comments.filter(({ beforeInstructionId }) => beforeInstructionId === undefined)) {
-      result.push({ key: comment.id, kind: 'comment', comment, index: result.length, line: null, preview: false });
-    }
+  function editorRows(lines: ProgramLine[], item: Dragged | null, slot: number | null): EditorRow[] {
+    let instructionIndex = 0;
+    const result = lines.map((line, index): EditorRow => {
+      if (!('op' in line)) return { key: line.id, kind: 'comment', comment: line, index, line: null, preview: false };
+      return { key: line.id, kind: 'instruction', instruction: line, index, instructionIndex, line: ++instructionIndex, preview: false };
+    });
     if (!item || slot === null) return result;
     const source = 'id' in item ? result.findIndex(({ key }) => key === item.id) : -1;
     if ('id' in item && (source === -1 || source === slot || source + 1 === slot)) return result;
@@ -134,27 +136,57 @@
     return result;
   }
 
-  function add(op: OpCode, index = program.instructions.length) {
+  function editLines(source: number | null, slot: number, inserted?: ProgramLine) {
+    const next = [...lines];
+    const removed = source === null ? undefined : next.splice(source, 1)[0];
+    const destination = source !== null && source < slot ? slot - 1 : slot;
+    if (inserted) next.splice(destination, 0, inserted);
+    const commentOnly = !(removed && 'op' in removed) && !(inserted && 'op' in inserted);
+    const instructions = commentOnly ? program.instructions : next.filter((line): line is Instruction => 'op' in line);
+    const updated = instructions.map((instruction) => {
+      if (!isJump(instruction.op)) return instruction;
+      if (instruction === inserted && source === null) {
+        if (instruction.op === 'jumpZero' || instruction.op === 'jumpNegative') {
+          return { ...instruction, ...targetAt(next, destination + 1) };
+        }
+        return { ...instruction, operand: instructions[0].id };
+      }
+      // Targets stay in the gap when a row leaves, and precede a row dropped into that gap.
+      let position = jumpRow(labelledInstructions, lines, instruction);
+      if (position < 0) return instruction;
+      if (source !== null && source < position) position--;
+      if (inserted && destination < position) position++;
+      const target = targetAt(next, position);
+      if (commentOnly && instruction.beforeCommentId === target.beforeCommentId) return instruction;
+      return { ...instruction, ...target };
+    });
+    const comments = commentsFromLines(next);
+    if (commentOnly && updated.every((entry, index) => entry === instructions[index])) {
+      commitComments(comments);
+    } else {
+      commit(updated, comments);
+    }
+  }
+
+  // Consecutive comments share the next instruction as their anchor, in display order.
+  function commentsFromLines(lines: (Instruction | ProgramComment)[]) {
+    const comments: ProgramComment[] = [];
+    let beforeInstructionId: string | undefined;
+    for (let index = lines.length - 1; index >= 0; index--) {
+      const line = lines[index];
+      if ('op' in line) beforeInstructionId = line.id;
+      else comments.push({ ...line, beforeInstructionId });
+    }
+    return comments.reverse();
+  }
+
+  function add(op: OpCode, slot = baseRows.length) {
     if (!availableOps.includes(op)) return;
-    const next = currentOrder();
-    const instruction: Instruction = { id: crypto.randomUUID(), op, operand: defaultOperand(op) };
-    next.splice(index, 0, instruction);
-    if (isJump(op)) instruction.operand = next[0].id;
-    commit(next);
+    editLines(null, slot, { id: crypto.randomUUID(), op, operand: defaultOperand(op) });
   }
 
   function remove(index: number) {
-    const next = currentOrder();
-    const [removed] = next.splice(index, 1);
-    const comments = programComments.filter(({ beforeInstructionId }) => beforeInstructionId !== removed.id);
-    for (const comment of programComments.filter(({ beforeInstructionId }) => beforeInstructionId === removed.id)) {
-      const preferredAnchor = next[index]?.id;
-      const beforeInstructionId = comments.some(({ beforeInstructionId: anchor }) => anchor === preferredAnchor)
-        ? firstFreeAnchor(comments, next)
-        : preferredAnchor;
-      comments.push({ ...comment, beforeInstructionId });
-    }
-    commit(next, comments);
+    editLines(index, index);
   }
 
   function clearProgram() {
@@ -168,7 +200,7 @@
     clearTimeout(copyFeedbackTimer);
     copyStatus = 'copying';
     try {
-      await navigator.clipboard.writeText(serializeProgramText(program.instructions, programComments));
+      await navigator.clipboard.writeText(serializeProgramText(program.instructions, programComments, program.memoryNames));
     } catch {
       if (copyStatus === 'copying') copyStatus = 'programCopyFailed';
       return;
@@ -185,26 +217,19 @@
     commit(labelledInstructions.map((item) => item.id === id ? { ...item, operand } : item));
   }
 
-  async function openComment(comment: ProgramComment, trigger: HTMLButtonElement, isNew = false) {
-    const editor = { comment, trigger, isNew };
-    commentEditor = editor;
-    commentDraft = Array.from(comment.text).slice(0, 12).join('');
-    await tick();
-    if (commentEditor !== editor || !commentDialog?.isConnected || commentDialog.open) return;
-    commentDialog.showModal();
-    commentTextarea.focus();
+  function openComment(comment: ProgramComment, trigger: HTMLButtonElement, slot?: number) {
+    commentEditor = { comment, trigger, slot };
   }
 
   async function dismissComment() {
     if (!commentEditor) return;
     const { comment, trigger } = commentEditor;
-    commentDialog.close();
     commentEditor = null;
     await tick();
     if (!editorHeading?.isConnected || commentEditor) return;
 
     const savedComment = list.querySelector<HTMLButtonElement>(`[data-comment-id="${CSS.escape(comment.id)}"] .comment-display`);
-    const target = [trigger, addCommentButton, savedComment].find((button) =>
+    const target = [savedComment, trigger, addCommentButton].find((button) =>
       button?.isConnected && !button.disabled && !button.closest('[inert]') && button.getClientRects().length > 0);
     (target ?? editorHeading).focus();
     onDialogDismiss?.();
@@ -214,11 +239,11 @@
     applyEdit(program.instructions, comments, [...undoStack, snapshot()], []);
   }
 
-  function saveComment() {
+  function saveComment(commentDraft: string) {
     if (!commentEditor || !commentDraft.trim()) return;
-    const { comment, isNew } = commentEditor;
-    if (isNew) {
-      commitComments([...programComments, { ...comment, text: commentDraft }]);
+    const { comment, slot } = commentEditor;
+    if (slot !== undefined) {
+      editLines(null, slot, { ...comment, text: commentDraft });
     } else if (comment.text !== commentDraft) {
       commitComments(programComments.map((entry) => entry.id === comment.id ? { ...entry, text: commentDraft } : entry));
     }
@@ -226,102 +251,57 @@
   }
 
   function removeComment() {
-    if (!commentEditor || commentEditor.isNew) return;
-    const commentId = commentEditor.comment.id;
-    commitComments(programComments.filter(({ id }) => id !== commentId));
+    if (!commentEditor || commentEditor.slot !== undefined) return;
+    deleteComment(commentEditor.comment.id);
     void dismissComment();
   }
 
   function deleteComment(id: string) {
-    if (!programComments.some((comment) => comment.id === id)) return;
-    commit(labelledInstructions, programComments.filter((comment) => comment.id !== id));
+    const index = lines.findIndex((line) => line.id === id);
+    if (index >= 0) remove(index);
   }
 
-  function firstFreeAnchor(comments: ProgramComment[], instructions: Instruction[]) {
-    const anchors = [undefined, ...instructions.map(({ id }) => id)];
-    return anchors.find((anchor) => !comments.some(({ beforeInstructionId }) => beforeInstructionId === anchor));
-  }
-
-  function hasFreeCommentPosition(comments: ProgramComment[], instructions: Instruction[]) {
-    return comments.length < instructions.length + 1;
-  }
-
-  function addComment() {
-    addCommentAt(firstFreeAnchor(programComments, currentOrder()));
-  }
-
-  function addCommentAt(beforeInstructionId: string | undefined) {
-    if (!hasFreeCommentPosition(programComments, program.instructions)) return;
-    if (programComments.some(({ beforeInstructionId: anchor }) => anchor === beforeInstructionId)) {
-      beforeInstructionId = firstFreeAnchor(programComments, currentOrder());
-    }
-    const comment: ProgramComment = { id: crypto.randomUUID(), text: '', beforeInstructionId };
-    void openComment(comment, addCommentButton, true);
+  function addComment(slot = baseRows.length) {
+    openComment({ id: crypto.randomUUID(), text: '' }, addCommentButton, slot);
   }
 
   function undo() {
     const previous = undoStack.at(-1);
     if (!previous) return;
-    applyEdit(previous.instructions, previous.comments, undoStack.slice(0, -1), [...redoStack, snapshot()]);
+    applyEdit(previous.instructions, previous.comments, undoStack.slice(0, -1), [...redoStack, snapshot()], previous.memoryNames ?? {});
   }
 
   function redo() {
     const next = redoStack.at(-1);
     if (!next) return;
-    applyEdit(next.instructions, next.comments, [...undoStack, snapshot()], redoStack.slice(0, -1));
+    applyEdit(next.instructions, next.comments, [...undoStack, snapshot()], redoStack.slice(0, -1), next.memoryNames ?? {});
   }
 
-  function move(id: string, slot: number) {
-    const source = program.instructions.findIndex((instruction) => instruction.id === id);
-    const destination = slot > source ? slot - 1 : slot;
-    if (source < 0 || source === destination) return;
-    const next = currentOrder();
-    const [instruction] = next.splice(source, 1);
-    next.splice(destination, 0, instruction);
-    commit(next);
-  }
-
-  function moveComment(id: string, slot: number) {
-    const comment = programComments.find((entry) => entry.id === id);
-    if (!comment) return;
-    const source = baseRows.findIndex(({ key }) => key === id);
-    const remainingRows = baseRows.filter(({ key }) => key !== id);
-    const destination = Math.max(0, Math.min(remainingRows.length, slot > source ? slot - 1 : slot));
-    const target = remainingRows[destination];
-    const anchor = target?.kind === 'instruction'
-      ? target.key
-      : target?.kind === 'comment'
-        ? target.comment.beforeInstructionId
-        : undefined;
-    const occupiedComment = programComments.find((entry) => entry.id !== id && entry.beforeInstructionId === anchor);
-    if (!occupiedComment && anchor === comment.beforeInstructionId) return;
-    const comments = programComments.map((entry) => {
-      if (entry.id === id) return { ...entry, beforeInstructionId: anchor };
-      if (occupiedComment && entry.id === occupiedComment.id) return { ...entry, beforeInstructionId: comment.beforeInstructionId };
-      return entry;
-    });
-    commit(labelledInstructions, comments);
+  function moveLine(source: number, slot: number) {
+    if (source < 0 || slot < 0 || slot > baseRows.length || slot === source || slot === source + 1) return;
+    editLines(source, slot, lines[source]);
   }
 
   function retargetJump(source: string, target: string) {
-    const instruction = program.instructions.find(({ id }) => id === source);
-    if (!instruction || !isJump(instruction.op) || instruction.operand === target
-      || !program.instructions.some(({ id }) => id === target)) return;
-    commit(labelledInstructions.map((entry) => entry.id === source ? { ...entry, operand: target } : entry));
+    const instruction = labelledInstructions.find(({ id }) => id === source);
+    const slot = target === programEnd ? lines.length : lines.findIndex(({ id }) => id === target);
+    if (!instruction || !isJump(instruction.op) || slot < 0 || jumpRow(labelledInstructions, lines, instruction) === slot) return;
+    const destination = targetAt(lines, slot);
+    commit(labelledInstructions.map((entry) => entry.id === source ? { ...entry, ...destination } : entry));
   }
 
   function moveJumpWithKeyboard(event: KeyboardEvent, source: string, index: number) {
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
     event.preventDefault();
     const next = index < 0 ? 0 : index + (event.key === 'ArrowUp' ? -1 : 1);
-    const target = program.instructions[next];
-    if (target) retargetJump(source, target.id);
+    if (next >= 0 && next <= lines.length) retargetJump(source, lines[next]?.id ?? programEnd);
   }
 
-  function jumpTitle(language: Language, index: number) {
-    return index < 0
-      ? `${t(language, 'jumpTargetMissing')} · ${t(language, 'moveJumpTarget')}`
-      : `${t(language, 'jumpTargetBeforeLine', { line: index + 1 })} · ${t(language, 'moveJumpTarget')}`;
+  function jumpTitle(language: Language, index: number, length: number) {
+    const target = index === length ? t(language, 'jumpTargetEnd')
+      : index < 0 ? t(language, 'jumpTargetMissing')
+      : t(language, 'jumpTargetBeforeLine', { line: index + 1 });
+    return target + ' · ' + t(language, 'moveJumpTarget');
   }
 
   function startDrag(event: DragEvent, item: Dragged) {
@@ -330,13 +310,11 @@
       event.preventDefault();
       return;
     }
+    const listTop = list.getBoundingClientRect().top - list.scrollTop;
     dropMidpoints = Array.from(list.querySelectorAll<HTMLElement>('[data-row-position]'), (row) => {
-      const position = Number(row.dataset.rowPosition);
-      return [
-        position,
-        row.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop + row.offsetHeight / 2,
-      ] as const;
-    }).sort(([left], [right]) => left - right).map(([, midpoint]) => midpoint);
+      const bounds = row.getBoundingClientRect();
+      return bounds.top - listTop + bounds.height / 2;
+    });
     dragged = item;
     dropIndex = null;
     event.dataTransfer.effectAllowed = item.kind.startsWith('new-') ? 'copy' : 'move';
@@ -356,7 +334,8 @@
   function slotAt(event: DragEvent) {
     const pointerY = event.clientY - list.getBoundingClientRect().top + list.scrollTop;
     for (const [index, midpoint] of dropMidpoints.entries()) {
-      if (pointerY < midpoint) return index;
+      // Chromium truncates drag coordinates. Treat the center pixel as a drop after the row.
+      if (pointerY + 1 <= midpoint) return index;
     }
     return dropMidpoints.length;
   }
@@ -381,34 +360,22 @@
     event.preventDefault();
     const slot = slotAt(event);
     if (dragged.kind === 'new-command') {
-      const instructionIndex = baseRows.slice(0, slot).filter(({ kind }) => kind === 'instruction').length;
-      add(dragged.op, instructionIndex);
+      add(dragged.op, slot);
     } else if (dragged.kind === 'new-comment') {
-      if (hasFreeCommentPosition(programComments, program.instructions)) {
-        const anchor = baseRows.slice(slot).find(({ kind }) => kind === 'instruction')?.key
-          ?? firstFreeAnchor(programComments, currentOrder());
-        addCommentAt(anchor);
-      }
-    } else if (dragged.kind === 'move-instruction') {
-      const instructionIndex = baseRows.slice(0, slot).filter(({ kind }) => kind === 'instruction').length;
-      move(dragged.id, instructionIndex);
-    } else moveComment(dragged.id, slot);
+      addComment(slot);
+    } else {
+      const { id } = dragged;
+      moveLine(baseRows.findIndex(({ key }) => key === id), slot);
+    }
     clearDrag();
   }
 
-  function moveWithKeyboard(event: KeyboardEvent, id: string) {
+  function moveWithKeyboard(event: KeyboardEvent, index: number) {
     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
     event.preventDefault();
-    const index = program.instructions.findIndex((instruction) => instruction.id === id);
-    if (event.key === 'ArrowUp' && index > 0) move(id, index - 1);
-    if (event.key === 'ArrowDown' && index < program.instructions.length - 1) move(id, index + 2);
+    moveLine(index, event.key === 'ArrowUp' ? index - 1 : index + 2);
   }
 
-  function updateCommentDraft(event: Event) {
-    const textarea = event.currentTarget as HTMLTextAreaElement;
-    commentDraft = Array.from(textarea.value.replace(/[\r\n]+/g, ' ')).slice(0, 12).join('');
-    textarea.value = commentDraft;
-  }
 </script>
 
 <section class="editor-panel" class:minimized={workflowMinimized} class:reduced={reducedMotion} data-testid="program-editor" aria-labelledby="editor-title">
@@ -466,7 +433,7 @@
     inert={workflowMinimized}
   >
     <div class="workflow-content-inner">
-      <div class="command-palette" role="group" aria-label={t(language, 'commands')}>
+      <div class="command-palette" bind:this={palette} data-testid="command-palette" role="group" aria-label={t(language, 'commands')}>
       <div class="command-buttons">
         {#each availableOps as op}
           <button class="command-chip" data-testid={`command-${op}`} data-walkthrough-anchor={op} draggable="true" on:dragstart={(event) => startDrag(event, { kind: 'new-command', op })} on:dragend={clearDrag} on:click={() => add(op)} title={descriptionFor(language, op)}>
@@ -480,7 +447,6 @@
           draggable="true"
           bind:this={addCommentButton}
           aria-haspopup="dialog"
-          disabled={!hasFreeCommentPosition(programComments, program.instructions)}
           on:dragstart={(event) => startDrag(event, { kind: 'new-comment' })}
           on:dragend={clearDrag}
           on:click={() => addComment()}
@@ -557,7 +523,7 @@
                 draggable="true"
                 aria-label={`${row.line} · ${labelFor(row.instruction.op)} · ${t(language, 'moveInstruction')}`}
                 title={t(language, 'moveInstruction')}
-                on:keydown={(event) => moveWithKeyboard(event, row.key)}
+                on:keydown={(event) => moveWithKeyboard(event, row.index)}
               >⠿</button>
             {/if}
             <span class="line-number">
@@ -566,11 +532,12 @@
             <span class="instruction-name">{labelFor(row.instruction.op)}</span>
             {#if row.preview}
               {#if needsMemoryOperand(row.instruction.op)}
-                <span class="preview-operand">{formatMemoryOperand(typeof row.instruction.operand !== 'string' ? row.instruction.operand : undefined, !allowIndirect)}</span>
+                <span class="preview-operand">{formatMemoryOperand(typeof row.instruction.operand !== 'string' ? row.instruction.operand : undefined)}</span>
               {/if}
             {:else}
               {#if needsMemoryOperand(row.instruction.op)}
                 <MemorySlotPicker
+                  {warehouseGrid}
                   slots={memorySlots}
                   operand={typeof row.instruction.operand !== 'string' ? row.instruction.operand : undefined}
                   {allowIndirect}
@@ -579,9 +546,9 @@
                   onSelect={(operand) => updateOperand(row.key, operand)}
                 />
               {/if}
-              <button class="remove-line" on:click={() => remove(program.instructions.findIndex(({ id }) => id === row.key))} aria-label={t(language, 'removeLine', { line: program.instructions.findIndex(({ id }) => id === row.key) + 1 })}>×</button>
+              <button class="remove-line" on:click={() => remove(row.index)} aria-label={t(language, 'removeLine', { line: program.instructions.findIndex(({ id }) => id === row.key) + 1 })}>×</button>
               {#if isJump(row.instruction.op)}
-                {@const targetIndex = jumpTargetIndex(program.instructions, row.instruction.operand)}
+                {@const targetIndex = jumpRow(labelledInstructions, lines, row.instruction)}
                 <button
                   type="button"
                   class="jump-handle"
@@ -589,8 +556,8 @@
                   data-testid="jump-handle"
                   data-jump-label={row.instruction.jumpLabel}
                   style:--jump-color={jumpColor(row.instruction.jumpLabel)}
-                  aria-label={`${row.instruction.jumpLabel} · ${jumpTitle(language, targetIndex)}`}
-                  title={`${row.instruction.jumpLabel} · ${jumpTitle(language, targetIndex)}`}
+                  aria-label={`${row.instruction.jumpLabel} · ${jumpTitle(language, targetIndex, lines.length)}`}
+                  title={`${row.instruction.jumpLabel} · ${jumpTitle(language, targetIndex, lines.length)}`}
                   on:pointerdown={(event) => jumpConnections.start(event, row.key)}
                   on:keydown={(event) => moveJumpWithKeyboard(event, row.key, targetIndex)}
                 >{row.instruction.jumpLabel}</button>
@@ -603,7 +570,7 @@
         <div class="program-end-dropzone" data-testid="program-drop-end" aria-hidden="true">{t(language, 'dropCommand')}</div>
       {/if}
       {#if hasJumps}
-        <JumpConnections bind:this={jumpConnections} instructions={labelledInstructions} hidden={dragged !== null} onTarget={retargetJump} />
+        <JumpConnections bind:this={jumpConnections} instructions={labelledInstructions} {lines} hidden={dragged !== null} onTarget={retargetJump} />
       {/if}
     </div>
     <div class="workflow-actions">
@@ -628,7 +595,7 @@
         title={t(language, 'copyProgram')}
         aria-busy={copyStatus === 'copying'}
         on:click={copyProgram}
-        disabled={!program.instructions.length && !programComments.length}
+        disabled={!program.instructions.length && !programComments.length && !Object.keys(program.memoryNames ?? {}).length}
       >
         {#if copyStatus === 'programCopied'}
           <Check size={16} aria-hidden="true" />
@@ -643,33 +610,15 @@
 </section>
 
 {#if commentEditor}
-  <dialog
-    bind:this={commentDialog}
-    class="comment-dialog"
-    data-testid="comment-dialog"
-    aria-labelledby="comment-dialog-title"
-    on:cancel|preventDefault={dismissComment}
-    on:keydown={trapDialogTab}
-  >
-    <h2 id="comment-dialog-title">{t(language, 'editComment')}</h2>
-    <textarea
-      bind:this={commentTextarea}
-      data-testid="comment-dialog-textarea"
-      aria-label={t(language, 'editComment')}
-      placeholder={t(language, 'commentPlaceholder')}
-      rows="6"
-      value={commentDraft}
-      on:input={updateCommentDraft}
-    ></textarea>
-    <div class="comment-character-count" data-testid="comment-character-count">{t(language, 'commentCharacterCount', { count: Array.from(commentDraft).length })}</div>
-    <div class="comment-dialog-actions">
-      {#if !commentEditor.isNew}
-        <button type="button" class="secondary-button" data-testid="delete-comment" on:click={removeComment}>{t(language, 'removeComment')}</button>
-      {/if}
-      <button type="button" class="secondary-button" data-testid="cancel-comment" on:click={dismissComment}>{t(language, 'cancelComment')}</button>
-      <button type="button" class="primary-button" data-testid="save-comment" disabled={!commentDraft.trim()} on:click={saveComment}>{t(language, 'saveComment')}</button>
-    </div>
-  </dialog>
+  <TextEditDialog
+    {language}
+    title={t(language, 'editComment')}
+    initial={commentEditor.comment.text}
+    limit={commentLimit}
+    onSave={saveComment}
+    onCancel={dismissComment}
+    onRemove={commentEditor.slot === undefined ? removeComment : undefined}
+  />
 {/if}
 
 <style>
@@ -681,7 +630,7 @@
   .workflow-drag-handle { width: 28px; height: 28px; color: var(--muted); cursor: grab; touch-action: none; }
   .workflow-drag-handle:active { cursor: grabbing; }
   .workflow-content { display: grid; grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows .2s ease, opacity .16s ease; }
-  .workflow-content-inner { min-height: 0; overflow: hidden; }
+  .workflow-content-inner { min-height: 0; overflow: visible; }
   .workflow-content:not(.collapsed) .workflow-content-inner:has(:global([data-operand-picker] [aria-expanded='true'])) {
     overflow: visible;
   }
@@ -706,7 +655,7 @@
     .workflow-drag-handle { display: none; }
     .editor-panel .panel-heading, .editor-panel.minimized .panel-heading { padding-left: 0; }
   }
-  .command-palette { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 6px; margin: 15px 0; }
+  .command-palette { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 6px; margin: 15px 0; position: sticky; top: 0; z-index: 2; padding: 0 5px; background: transparent; }
   .command-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
   .command-chip {
     padding: 7px 8px;
@@ -716,6 +665,10 @@
     border-radius: 5px;
     font: .65rem 'DM Mono', monospace;
     cursor: grab;
+  }
+  @media (min-width: 1181px) {
+    .command-palette { top: 8px; background: #1b2929; box-shadow: 0 0 0 8px #1b2929; }
+    .program-list :focus-visible { scroll-margin-top: 100px; }
   }
   .command-chip:hover { color: #162123; background: var(--mint); }
   .program-list { position: relative; min-height: 130px; padding: 5px; background: #121d1e; border-radius: 8px; }
@@ -817,35 +770,6 @@
   }
   .comment-display:hover { color: var(--cream); }
   .comment-preview { flex: 1; color: #b8c8c0; font: .7rem 'DM Mono', monospace; }
-  .comment-dialog::backdrop { background: rgb(5 12 13 / 78%); }
-  .comment-dialog {
-    box-sizing: border-box;
-    margin: auto;
-    max-height: calc(100dvh - 40px);
-    width: min(520px, calc(100% - 40px));
-    padding: 22px;
-    color: var(--cream);
-    background: #1c2a29;
-    border: 1px solid #52645d;
-    border-radius: 12px;
-    box-shadow: 0 18px 70px rgb(0 0 0 / 55%);
-    overflow: auto;
-  }
-  .comment-dialog h2 { margin: 0 0 12px; font-size: 1.15rem; }
-  .comment-dialog textarea {
-    box-sizing: border-box;
-    width: 100%;
-    min-height: 150px;
-    padding: 10px;
-    color: var(--ink);
-    background: #121d1e;
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    font: .85rem/1.5 ui-monospace, monospace;
-    resize: vertical;
-  }
-  .comment-character-count { margin-top: 5px; color: var(--muted); font: .68rem 'DM Mono', monospace; text-align: right; }
-  .comment-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 14px; }
   .preview-operand {
     width: 66px;
     padding: 4px 7px;

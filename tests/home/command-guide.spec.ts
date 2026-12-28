@@ -72,6 +72,23 @@ test.describe('new command introductions', () => {
     await expect(intro).toBeVisible();
   });
 
+  test('introduces indirect addressing with a concrete lookup in the first indirect level', async ({ page }) => {
+    await page.goto('/?debug=1');
+    const intro = page.getByTestId('command-intro');
+    await intro.getByTestId('close-command-intro').click();
+
+    await page.getByTestId('level-34-channel-codes').click();
+
+    await expect(intro).toBeVisible();
+    const hint = intro.getByTestId('level-intro-hint');
+    await expect(hint).toContainText('LOAD 4');
+    await expect(hint).toContainText('LOAD [4]');
+    await expect(hint).toContainText('R');
+    await expect(intro.getByTestId('additional-hint')).toHaveCount(0);
+    await intro.getByTestId('close-command-intro').click();
+    await expect(intro).toBeHidden();
+  });
+
   test('shows the localized hint when the first letter level starts', async ({ page }) => {
     await seedProfile(page, { completed: ['01-the-intake-switch', '02-the-recurring-file'], selectedLevelId: '02-the-recurring-file' });
     await page.goto('/');

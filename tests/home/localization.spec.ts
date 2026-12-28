@@ -15,6 +15,7 @@ test('switches the level title, rail entry and local archive hint to English', a
   await page.getByTestId('run-program').click();
   const dialog = page.getByTestId('failure-dialog');
   const hint = dialog.getByTestId('failure-hint');
+  await expect(dialog.getByTestId('use-test-data')).toHaveCount(0);
   await expect(hint).toHaveAttribute('data-message-id', 'levels.archive.storeBeforeLoad');
   await expect(dialog.getByTestId('failure-reason')).toHaveText(translationExpectations.de.emptyMemory);
   await expect(hint).toHaveText(translationExpectations.de.archiveHint);
@@ -55,7 +56,31 @@ for (const language of ['de', 'en'] as const) {
     await expect(dialog.getByTestId('failure-hint')).toContainText(language === 'de'
       ? 'Nutze JUMP, um den Ablauf zu wiederholen'
       : 'Use JUMP to repeat the workflow');
-    if (language === 'en') return;
+    const useTest = dialog.getByTestId('use-test-data');
+    await expect(useTest).toHaveText(language === 'de' ? 'Nutze diese Testdaten' : 'Use this test data');
+    if (language === 'en') {
+      await useTest.click();
+      await expect(dialog).toBeHidden();
+      await expect(page.getByTestId('run-program')).toBeFocused();
+      await expect(page.getByTestId('program-row')).toHaveCount(6);
+      await expect(stage).toHaveAttribute('data-output-count', '0');
+      await expect.poll(async () => JSON.parse(await stage.getAttribute('data-input-packages') ?? '[]')).toHaveLength(4);
+      const adopted = await stage.getAttribute('data-input-packages');
+      await expect(page.getByTestId('report-input-values')).toHaveAttribute('data-values', adopted!);
+      await expect(page.getByTestId('report-expected-values')).toHaveAttribute('data-values', adopted!);
+      await page.getByTestId('step-program').click();
+      await expect(stage).toHaveAttribute('data-held-value', JSON.stringify(JSON.parse(adopted!)[0]));
+      await page.getByTestId('reset-program').click();
+      await expect(stage).toHaveAttribute('data-input-packages', adopted!);
+      await page.getByTestId('run-program').click();
+      await expect(dialog).toHaveAttribute('data-test-scope', 'visible');
+      await expect(dialog).toHaveAttribute('data-visible-input-count', '4');
+      await expect(useTest).toHaveCount(0);
+      await dialog.getByTestId('close-failure-dialog').click();
+      await page.getByTestId('new-packages').click();
+      await expect.poll(async () => JSON.parse(await stage.getAttribute('data-input-packages') ?? '[]')).toHaveLength(3);
+      return;
+    }
 
     await expect(dialog).toHaveAttribute('data-test-scope', 'hidden');
     await expect(dialog).toHaveAttribute('data-error-code', 'program-ended-early');

@@ -11,6 +11,8 @@ export function firstFailure(language: Language, level: LevelDefinition, runs: R
   const hintRule = level.feedback?.hints.find((hint) =>
     hint.error === error.code && (hint.test === undefined || hint.test === scope));
   const visibleIndex = level.testCases.findIndex((item) => !item.hidden);
+  const visibleRun = runs[visibleIndex];
+  const visiblePassed = visibleRun?.state.status === 'completed' && !visibleRun.error;
   const visibleCount = level.testCases[visibleIndex]?.input.length ?? 0;
   const inputCount = test.input.length;
   const processedCount = state.inboxIndex;
@@ -21,6 +23,7 @@ export function firstFailure(language: Language, level: LevelDefinition, runs: R
     plural.select(count) === 'one' ? 'feedback.withPackageCountOne' : 'feedback.withPackageCountOther', { count });
   const reasonId = `feedback.${error.code}` as const;
   const feedback = {
+    failedTestIndex: test.hidden && visiblePassed ? index : undefined,
     testLabel: t(language, test.hidden ? 'feedback.hiddenTest' : 'feedback.visibleTest'),
     reason: t(language, reasonId),
     context: test.hidden ? t(language, 'feedback.hiddenContext', {
@@ -36,8 +39,7 @@ export function firstFailure(language: Language, level: LevelDefinition, runs: R
     hint: hintRule?.text[language] ?? hintRule?.text.de,
   };
   if (error.code === 'program-ended-early') {
-    const visibleRun = runs[visibleIndex];
-    if (test.hidden && visibleRun?.state.status === 'completed' && !visibleRun.error && visibleCount !== inputCount) {
+    if (test.hidden && visiblePassed && visibleCount !== inputCount) {
       const lengths = [...new Set(level.testCases.map(({ input }) => input.length))].sort((a, b) => a - b);
       const exampleLengths = lengths.slice(0, 4);
       const examples = new Intl.ListFormat(language, { type: 'disjunction' }).format(exampleLengths.map(String));

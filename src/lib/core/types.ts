@@ -41,6 +41,7 @@ export interface Instruction {
   op: OpCode;
   operand?: MemoryOperand | string;
   jumpLabel?: string;
+  beforeCommentId?: string;
 }
 
 export interface ProgramComment {
@@ -49,7 +50,10 @@ export interface ProgramComment {
   beforeInstructionId?: string;
 }
 
+export type MemoryNames = Record<number, string>;
+
 export interface ProgramSnapshot {
+  memoryNames?: MemoryNames;
   instructions: Instruction[];
   comments: ProgramComment[];
 }
@@ -59,6 +63,7 @@ export interface Program {
   levelId: string;
   instructions: Instruction[];
   comments?: ProgramComment[];
+  memoryNames?: MemoryNames;
   editHistory?: { undo: ProgramSnapshot[]; redo: ProgramSnapshot[] };
   updatedAt: number;
 }
@@ -116,6 +121,7 @@ export interface LevelDefinition {
   additionalHints?: LocalizedHint[];
   availableOps: OpCode[];
   unlocks: OpCode[];
+  warehouseGrid?: { columns: number; rows: number };
   memorySlots: number[];
   initialMemory?: InitialMemory;
   allowIndirect?: boolean;
@@ -200,7 +206,7 @@ export type SimulationEvent =
   | { type: 'workerMoved'; target: 'input' | 'output' | `memory-${number}` }
   | { type: 'memoryAddressResolved'; source: number; target: number }
   | { type: 'valuePickedUp'; value: Value }
-  | { type: 'valueStored'; address: number; value: Value }
+  | { type: 'valueStored'; address: number; value: Value; delta?: 1 | -1 }
   | { type: 'handsChanged'; value: Value }
   | { type: 'arithmeticPerformed'; operation: 'add' | 'sub' | 'mod'; address: number; left: Value; right: Value; result: Value }
   | { type: 'valueOutput'; value: Value }
@@ -231,8 +237,7 @@ export function isPackageValue(data: unknown): data is PackageValue {
   return Number.isSafeInteger(data) || (typeof data === 'string' && /^[A-Z]$/.test(data));
 }
 
-export function formatMemoryOperand(operand?: MemoryOperand, decorateDirect = false): string {
+export function formatMemoryOperand(operand?: MemoryOperand): string {
   if (typeof operand === 'object') return `[${operand.slot}]`;
-  const text = String(operand ?? '—');
-  return decorateDirect ? `[${text}]` : text;
+  return String(operand ?? '—');
 }

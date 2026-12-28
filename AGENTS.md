@@ -72,6 +72,8 @@ The workflows are the source of truth for automated checks and releases:
 
 ## Conventions
 
+- Read and write project text files explicitly as UTF-8. Windows PowerShell can misread UTF-8 files without a BOM as Windows-1252, turning `↺` into `â†º`. Prefer `apply_patch` for targeted edits. When using PowerShell, read with `Get-Content -Raw -Encoding UTF8` and preserve the original BOM and line endings when writing. Check the diff for corrupted symbols, separators, and umlauts before finishing.
+
 - Reuse existing TypeScript types and modules; `#lib` is the alias for `src/lib`.
 - Keep level definitions and schema changes consistent with `validateLevel` and the level JSON files.
 - Add new UI messages to both JSON catalogs and resolve them by key with `content/i18n.ts`. Debug messages use the catalogs in `src/lib/debug/locales/`.

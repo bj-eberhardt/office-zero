@@ -204,17 +204,15 @@ test('feeds the localized greeting into the preview and switches language before
   await expect(page.getByTestId('profile-dialog')).toHaveCount(0);
   await expect(page.getByTestId('program-editor')).toHaveCount(0);
   const stage = welcome.getByTestId('office-stage');
-  await expect(stage).toHaveAttribute('data-input-packages', JSON.stringify([...'WILLKO']));
+  await expect(stage).toHaveAttribute('data-input-packages', JSON.stringify([...'WILLKOMMEN BEI OFFICE ZERO.']));
   await expect(welcome.getByTestId('office-worker')).toHaveCount(0);
   await expect(welcome.getByTestId('welcome-command-output')).toHaveAttribute('data-active', 'true');
   await expect(stage).toHaveAttribute('data-output-count', '1');
-  await expect(stage).toHaveAttribute('data-input-packages', JSON.stringify([...'ILLKOM']));
-  await expect(stage).toHaveAttribute('data-output-packages', '["W"]');
   await page.getByTestId('toggle-language').click();
   await expect(page).toHaveURL('/en/');
   await expect(page.getByTestId('app')).toHaveAttribute('lang', 'en');
-  await expect(stage).toHaveAttribute('data-input-packages', JSON.stringify([...'WELCOM']));
-  await expect(stage).toHaveAttribute('data-output-packages', '[]');
+  await expect(stage).toHaveAttribute('data-input-packages', JSON.stringify([...'WELCOME TO OFFICE ZERO.']));
+  await expect(stage).toHaveAttribute('data-output-count', '0');
   await page.getByTestId('start-game').click();
   await expect(page.getByTestId('profile-language-en')).toBeChecked();
   await expect(page.getByTestId('profile-name')).toBeFocused();
@@ -226,7 +224,7 @@ test('keeps the preview still with reduced motion and fits small screens', async
   const preview = page.getByTestId('welcome-demo');
   await expect(preview.getByTestId('office-canvas')).toBeVisible();
   await expect(preview).toHaveAttribute('data-motion', 'static');
-  await expect(preview.getByTestId('office-stage')).toHaveAttribute('data-input-packages', JSON.stringify([...'WELCOM']));
+  await expect(preview.getByTestId('office-stage')).toHaveAttribute('data-input-packages', JSON.stringify([...'WELCOME TO OFFICE ZERO.']));
   for (const width of [320, 768, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
@@ -457,10 +455,15 @@ test('preserves the first completion and independently accumulates both goals', 
 });
 
 test('requires confirmation and updates other tabs only when their profile is deleted', { tag: '@sequential' }, async ({ page, context }) => {
+  const levelId = '01-the-intake-switch';
+  await seedProfile(page, {
+    name: 'Mara',
+    additionalNames: ['Toni'],
+    selectedLevelId: levelId,
+    preferences: { reducedMotion: true },
+    programs: [{ id: 'program', levelId, instructions: [{ id: 'input', op: 'input' }], updatedAt: 1 }],
+  });
   await page.goto('/');
-  await page.getByTestId('start-game').click();
-  await createPlayer(page, 'Mara');
-  await page.getByTestId('command-input').click();
   const second = await context.newPage();
   await second.goto(page.url());
   const header = page.getByTestId('open-profiles');
@@ -471,14 +474,15 @@ test('requires confirmation and updates other tabs only when their profile is de
   await selectorTab.goto(page.url());
   await expect(selectorTab.getByTestId('open-profiles')).toHaveAttribute('data-profile-name', 'Mara');
 
+  await page.bringToFront();
   await header.click();
-  await page.getByTestId('new-profile').click();
-  await createPlayer(page, 'Toni');
+  await page.getByTestId('select-profile').and(page.locator('[data-profile-name="Toni"]')).click();
+  await page.getByTestId('prologue-action').click();
   await expect(header).toHaveAttribute('data-profile-name', 'Toni');
   await expect(otherHeader).toHaveAttribute('data-profile-name', 'Mara');
 
   await header.click();
-  const removeMara = page.getByTestId('delete-profile').first();
+  const removeMara = page.getByTestId('delete-profile').and(page.locator('[data-profile-name="Mara"]'));
   await expect(removeMara.getByTestId('delete-profile-icon')).toBeVisible();
   await removeMara.click();
   await expect(page.getByTestId('cancel-profile-deletion')).toBeFocused();
@@ -492,6 +496,7 @@ test('requires confirmation and updates other tabs only when their profile is de
   await expect(selectorTab.getByTestId('select-profile')).toHaveCount(1);
   await expect(second.getByTestId('program-editor')).toBeHidden();
 
+  await second.bringToFront();
   await second.getByTestId('select-profile').click();
   await expect(otherHeader).toHaveAttribute('data-profile-name', 'Toni');
   await otherHeader.click();

@@ -2,7 +2,7 @@
   import { onDestroy } from 'svelte';
   import { parseProgramText, serializeProgramText } from '#lib/core/programText';
   import type { ProgramTextError } from '#lib/core/programText';
-  import type { EvaluationResult, Instruction, Language, LevelDefinition, Program, ProgramComment } from '#lib/core/types';
+  import type { EvaluationResult, Instruction, Language, LevelDefinition, MemoryNames, Program, ProgramComment } from '#lib/core/types';
   import { downloadFile } from '#lib/downloadFile';
   import type { firstFailure } from '#lib/content/runFeedback';
   import { sourceErrorText, t } from '#lib/content/i18n';
@@ -13,7 +13,7 @@
   export let result: EvaluationResult | null;
   export let failure: ReturnType<typeof firstFailure>;
   export let language: Language;
-  export let onApply: (instructions: Instruction[], comments: ProgramComment[]) => void;
+  export let onApply: (instructions: Instruction[], comments: ProgramComment[], memoryNames: MemoryNames) => void;
 
   let draft: string | null = null;
   let error: ProgramTextError | null = null;
@@ -23,7 +23,7 @@
   let textarea: HTMLTextAreaElement;
 
   $: programComments = program.comments ?? [];
-  $: code = serializeProgramText(program.instructions, programComments);
+  $: code = serializeProgramText(program.instructions, programComments, program.memoryNames);
   $: dirty = draft !== null && draft !== code;
   $: visibleTest = level.testCases.find((test) => !test.hidden);
   $: outcome = result ? (result.passed ? 'passed' : 'failed') : 'waiting';
@@ -51,7 +51,13 @@
       error = parsed.error;
       return;
     }
-    if (serializeProgramText(parsed.instructions, parsed.comments) !== code) onApply(parsed.instructions, parsed.comments);
+    const nextCode = serializeProgramText(parsed.instructions, parsed.comments, parsed.memoryNames);
+    if (nextCode !== code) {
+      // Preserve the live machine and instruction IDs for metadata-only imports.
+      const sameCode = serializeProgramText(parsed.instructions, parsed.comments) === serializeProgramText(program.instructions, programComments);
+      const content = sameCode ? program : parsed;
+      onApply(content.instructions, content.comments ?? [], parsed.memoryNames);
+    }
     discard();
   }
 

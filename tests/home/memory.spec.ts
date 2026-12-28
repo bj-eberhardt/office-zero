@@ -1,6 +1,76 @@
 import { expect, test } from './fixtures';
 import { disableSolutionAutoload, expectOrder, seedProgress } from './helpers';
 
+test('keeps board names when clearing code and restores them after a source import', async ({ page }) => {
+  // Given
+  await seedProgress(page, '01-the-intake-switch', '03-stamp-order');
+  await page.goto('/');
+  await page.getByTestId('level-04-the-interim-archive').click();
+  const slot = page.getByTestId('board-memory-0');
+  await slot.click();
+  const input = page.getByTestId('memory-name-input');
+  await expect(input).toBeFocused();
+  await input.fill('counter');
+  await expect(input).toHaveValue('counte');
+  await input.fill('cnt');
+  await input.press('Enter');
+  await expect(slot).toHaveAttribute('data-name', 'cnt');
+  await page.getByTestId('program-undo').click();
+  await expect(slot).toHaveAttribute('data-name', '');
+  await page.getByTestId('program-redo').click();
+  await expect(slot).toHaveAttribute('data-name', 'cnt');
+  await page.getByTestId('command-input').click();
+
+  // When
+  await page.getByTestId('clear-program').click();
+
+  // Then
+  await expect(slot).toHaveAttribute('data-name', 'cnt');
+  await page.reload();
+  await expect(slot).toHaveAttribute('data-name', 'cnt');
+  await page.getByTestId('control-report-toggle').click();
+  const source = page.getByTestId('officezero-program-source');
+  await expect(source).toHaveValue(/MEM 0 cnt/);
+  await source.fill('INPUT');
+  await page.getByTestId('officezero-program-apply').click();
+  await expect(slot).toHaveAttribute('data-name', '');
+  await page.getByTestId('program-undo').click();
+  await expect(slot).toHaveAttribute('data-name', 'cnt');
+  await slot.click();
+  await page.getByTestId('delete-memory-name').click();
+  await expect(slot).toHaveAttribute('data-name', '');
+});
+
+test('pauses a running workflow and keeps the current step when renaming a slot', async ({ page }) => {
+  // Given
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/?debug=1');
+  await page.getByTestId('level-04-the-interim-archive').click();
+  const run = page.getByTestId('run-program');
+  const timeline = page.getByTestId('playback-timeline');
+  await page.getByTestId('playback-speed-toggle').click();
+  await page.getByTestId('playback-speed-0.5').click();
+  await run.click();
+  await expect(run).toHaveAttribute('data-action', 'pause');
+
+  // When
+  await page.getByTestId('board-memory-0').click();
+  const input = page.getByTestId('memory-name-input');
+  await expect(input).toBeFocused();
+  await expect(run).toHaveAttribute('data-action', 'resume');
+  const position = await timeline.inputValue();
+  await input.fill('sum');
+  await input.press('Enter');
+
+  // Then
+  await expect(run).toHaveAttribute('data-action', 'resume');
+  await expect(timeline).toHaveValue(position);
+  await page.getByTestId('program-undo').click();
+  await expect(page.getByTestId('board-memory-0')).toHaveAttribute('data-name', '');
+  await expect(run).toHaveAttribute('data-action', 'resume');
+  await expect(timeline).toHaveValue(position);
+});
+
 test('edits an indirect address and restores prefilled memory on rewind and reset', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await seedProgress(page, '33-label-digits');
@@ -47,6 +117,110 @@ test('edits an indirect address and restores prefilled memory on rewind and rese
   await expect(stage).toHaveAttribute('data-memory-values', JSON.stringify(updated));
   await page.getByTestId('reset-program').click();
   await expect(stage).toHaveAttribute('data-memory-values', initialStock);
+});
+
+test('shows the signed bump at the direct and resolved memory slots', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/?debug=1');
+  await disableSolutionAutoload(page);
+  await page.getByTestId('level-36-stamp-ring').click();
+  await page.getByTestId('control-report-toggle').click();
+  await page.getByTestId('officezero-program-source').fill('BUMP UP 5\nSTORE 0\nBUMP DOWN [0]\nOUTPUT');
+  await page.getByTestId('officezero-program-apply').click();
+  const stage = page.getByTestId('office-stage');
+  const step = page.getByTestId('step-program');
+  await step.click();
+  await expect(stage).toHaveAttribute('data-bump', '+1');
+  await expect(stage).toHaveAttribute('data-worker-target', 'memory-5');
+  await expect(stage).toHaveAttribute('data-held-value', '5');
+  await step.click();
+  await expect(stage).toHaveAttribute('data-worker-target', 'memory-0');
+  await step.click();
+  await expect(stage).toHaveAttribute('data-bump', '-1');
+  await expect(stage).toHaveAttribute('data-worker-target', 'memory-5');
+  await expect(stage).toHaveAttribute('data-held-value', '4');
+  await expect(stage).toHaveAttribute('data-bump', '');
+  await expect(stage).toHaveAttribute('data-memory-values', '{"0":5,"1":"K","2":"M","3":"R","5":4}');
+  await page.getByTestId('previous-step').click();
+  await expect(stage).toHaveAttribute('data-worker-target', 'memory-0');
+  await expect(stage).toHaveAttribute('data-highlighted-memory', '0');
+  await expect(stage).toHaveAttribute('data-held-value', '5');
+});
+
+test('keeps warehouse columns aligned between the belts on compact screens', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seedProgress(page, '31-carton-audit');
+  await page.goto('/');
+  await page.getByTestId('level-32-warehouse-coordinates').click();
+
+  const stage = page.getByTestId('office-stage');
+  await expect(stage).toHaveAttribute('data-compact', 'true');
+  const positions: { address: number; x: number; y: number }[] =
+    JSON.parse((await stage.getAttribute('data-warehouse-positions'))!);
+  expect(positions).toHaveLength(20);
+  for (const [index, slot] of positions.entries()) {
+    const row = Math.floor(index / 4);
+    const column = index % 4;
+    expect(slot.address).toBe(row * 4 + (row % 2 ? 3 - column : column));
+    expect(slot.x).toBe(positions[column].x);
+    expect(slot.y).toBe(positions[row * 4].y);
+    expect(slot.x - 52).toBeGreaterThan(243);
+    expect(slot.x + 52).toBeLessThan(1040 - 243);
+    if (column) expect(slot.x - positions[index - 1].x).toBeGreaterThan(104);
+    if (row) expect(slot.y - positions[index - 4].y).toBeGreaterThan(46);
+  }
+});
+
+test('matches the warehouse floor and selectable addresses to the four-column zigzag', async ({ page }) => {
+  await page.goto('/?debug=1');
+  await disableSolutionAutoload(page);
+  await page.getByTestId('level-32-warehouse-coordinates').click();
+  const stage = page.getByTestId('office-stage');
+  const rows = [[0, 1, 2, 3], [7, 6, 5, 4], [8, 9, 10, 11], [15, 14, 13, 12], [16, 17, 18, 19]];
+  await expect(stage).toHaveAttribute('data-warehouse-rows', JSON.stringify(rows));
+  await page.getByTestId('command-load').click();
+  const operand = page.getByTestId('instruction-operand');
+  await operand.click();
+  const picker = page.getByTestId('memory-slot-picker');
+  await expect(picker.getByTestId(/^memory-slot-\d+$/)).toHaveCount(7);
+  for (const [upper, lower] of [[1, 6], [2, 5], [3, 4]]) {
+    const top = (await picker.getByTestId(`memory-slot-${upper}`).boundingBox())!;
+    const bottom = (await picker.getByTestId(`memory-slot-${lower}`).boundingBox())!;
+    expect(bottom.x).toBeCloseTo(top.x, 0);
+    expect(bottom.y).toBeGreaterThan(top.y);
+  }
+  await picker.getByTestId('memory-slot-5').click();
+  await expect(operand).toHaveAttribute('data-address', '5');
+  await page.getByTestId('command-output').click();
+  await page.getByTestId('step-program').click();
+  await expect(stage).toHaveAttribute('data-worker-target', 'memory-5');
+  await expect(stage).toHaveAttribute('data-held-value', '4');
+  await expect(stage).toHaveAttribute('data-highlighted-memory', '5');
+  await expect(stage.getByTestId('office-worker')).toBeVisible();
+  const worker = (await stage.getByTestId('office-worker').boundingBox())!;
+  const canvas = (await stage.getByTestId('office-canvas').boundingBox())!;
+  const slots: { address: number; x: number; y: number }[] = JSON.parse((await stage.getAttribute('data-warehouse-positions'))!);
+  const slot = slots.find(slot => slot.address === 5)!;
+  const distance = (worker.x + worker.width / 2 - canvas.x) * 1200 / canvas.width - slot.x;
+  expect(Math.abs(distance)).toBeLessThan(2);
+  const verticalOffset = (worker.y + worker.height / 2 - canvas.y) * 1200 / canvas.width - slot.y;
+  expect(verticalOffset).toBeGreaterThan(24);
+  expect(verticalOffset).toBeLessThan(34);
+  const character = stage.getByTestId('office-worker');
+  await expect(character).toHaveAttribute('data-fading', 'false');
+  const variant = await character.getAttribute('data-variant');
+  const fadeStart = Date.now();
+  await character.hover();
+  await expect(character).toHaveAttribute('data-fading', 'true');
+  await expect(character).toHaveAttribute('data-fading', 'false');
+  expect(Date.now() - fadeStart).toBeGreaterThan(2000);
+  expect(await character.evaluate(element => element.matches(':hover'))).toBe(true);
+  await character.click();
+  await expect(character).not.toHaveAttribute('data-variant', variant!);
+  await expect(stage).toHaveAttribute('data-held-value', '4');
+  await expect(character).toHaveAttribute('data-fading', 'false');
+  await page.getByTestId('previous-step').click();
+  await expect(stage).toHaveAttribute('data-highlighted-memory', '');
 });
 
 test('shows only the memory slots declared by the current level', async ({ page }) => {
@@ -150,6 +324,28 @@ for (const mobile of [false, true]) {
 test.describe('touch memory address picker', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
+  test('keeps the worker opaque and switches it by touch at a memory slot', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await seedProgress(page, '31-carton-audit');
+    await page.goto('/');
+    await page.getByTestId('level-32-warehouse-coordinates').tap();
+    await page.getByTestId('command-load').tap();
+    await page.getByTestId('instruction-operand').tap();
+    await page.getByTestId('memory-slot-5').tap();
+    await page.getByTestId('command-output').tap();
+    await page.getByTestId('step-program').tap();
+    const character = page.getByTestId('office-worker');
+    await expect(page.getByTestId('office-stage')).toHaveAttribute('data-held-value', '4');
+    await expect(character).toHaveAttribute('data-fading', 'false');
+    const variant = await character.getAttribute('data-variant');
+
+    await character.tap();
+
+    await expect(character).not.toHaveAttribute('data-variant', variant!);
+    await expect(character).toHaveAttribute('data-fading', 'false');
+    await expect(page.getByTestId('office-stage')).toHaveAttribute('data-held-value', '4');
+  });
+
   test('selects a memory address for STORE and ADD', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await seedProgress(page, '04-the-interim-archive');
@@ -160,7 +356,7 @@ test.describe('touch memory address picker', () => {
 
     const operands = page.getByTestId('instruction-operand');
     const picker = page.getByTestId('memory-slot-picker');
-    await expect(operands.first()).toHaveText('[0]');
+    await expect(operands.first()).toHaveText('0');
     await expect(operands.first().getByTestId('operand-chevron')).toBeVisible();
     await operands.first().tap();
     const triggerBounds = (await operands.first().boundingBox())!;
@@ -170,11 +366,11 @@ test.describe('touch memory address picker', () => {
     const options = picker.getByTestId(/^memory-slot-\d+$/);
     await expect(options).toHaveCount(memorySlots.length);
     expect(await options.evaluateAll((buttons) => buttons.map((button) => Number(button.getAttribute('data-address'))))).toEqual(memorySlots);
-    await expect(options).toHaveText(memorySlots.map((slot) => `[${slot}]`));
+    await expect(options).toHaveText(memorySlots.map(String));
     await expect(picker.getByTestId('memory-slot-0')).toHaveAttribute('aria-pressed', 'true');
     await picker.getByTestId('memory-slot-4').tap();
     await expect(operands.first()).toHaveAttribute('data-address', '4');
-    await expect(operands.first()).toHaveText('[4]');
+    await expect(operands.first()).toHaveText('4');
     await expect(picker).toBeHidden();
 
     await operands.last().tap();

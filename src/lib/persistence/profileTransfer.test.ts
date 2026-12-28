@@ -36,6 +36,19 @@ describe('profile transfer', () => {
       .toThrow(new ProfileTransferError('unsupported-version'));
   });
 
+  it('round-trips board names and their history', () => {
+    const named: Program = {
+      ...program,
+      levelId: '04-the-interim-archive',
+      memoryNames: { 0: 'cnt' },
+      editHistory: { undo: [{ instructions: [], comments: [], memoryNames: { 1: '#max' } }], redo: [] },
+    };
+
+    const restored = decodeProfileTransfer(encodeProfileTransfer(profile, [named]).source);
+
+    expect(restored.transfer.programs).toEqual([named]);
+  });
+
   it('round-trips saved state and edit history without device-local fields', () => {
     expect(decodeProfileTransfer(encodeProfileTransfer(profile, [program]).source).transfer).toMatchObject({
       name: profile.name,
@@ -81,6 +94,8 @@ describe('profile transfer', () => {
   });
 
   it.each([
+    ['memory names on unavailable slots', [{ ...program, memoryNames: { 2: 'cnt' } }]],
+    ['excessive memory names', [{ ...program, levelId: '04-the-interim-archive', memoryNames: { 0: 'counter' } }]],
     ['duplicate program IDs', [program, program]],
     ['unknown instructions', [{ ...program, instructions: [{ id: 'a', op: 'unknown' }] }]],
     ['instruction-only history snapshots', [{ ...program, editHistory: { undo: [[{ id: 'a', op: 'input' }]], redo: [] } }]],
@@ -107,6 +122,19 @@ describe('profile transfer', () => {
     expect(review.transfer.seenScenes).toEqual([levelId]);
     expect(review.transfer.selectedLevelId).toBe(nextLevel);
     expect(review.unverifiedLevels).toEqual([nextLevel]);
+  });
+
+  it('retains the comment position of a jump to the end', () => {
+    const draft: Program = {
+      ...program,
+      instructions: [{ id: 'skip', op: 'jump', operand: '@end', beforeCommentId: 'tail' }],
+      comments: [{ id: 'tail', text: 'done' }],
+    };
+    const exported = encodeProfileTransfer(profile, [draft]);
+
+    const imported = decodeProfileTransfer(exported.source);
+
+    expect(imported.transfer.programs).toEqual([draft]);
   });
 
   it('only uses recorded proofs to verify completed levels', () => {

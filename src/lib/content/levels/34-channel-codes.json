@@ -32,6 +32,10 @@
   "memorySlots": [0, 1, 2, 3, 4],
   "initialMemory": { "0": "K", "1": "M", "2": "R", "3": "V" },
   "allowIndirect": true,
+  "introHint": {
+    "de": "Angenommen, in Feld 4 liegt die Zahl 2. LOAD 4 holt die 2. LOAD [4] nutzt diese 2 als Adresse und holt den Buchstaben R aus Feld 2. Für die eckigen Klammern wählst du bei der Adressauswahl „Indirekt“ und dann Feld 4.",
+    "en": "Suppose slot 4 holds the number 2. LOAD 4 picks up the 2. With LOAD [4], the 2 tells you where to look next. Slot 2 holds the letter R, so you pick up R. To add the brackets, choose “Indirect” in the address picker, then select slot 4."
+  },
   "additionalHints": [
     {
       "de": "Speichere die eingehende Adresse in Feld 4. Mit LOAD [4] liest du dann den Buchstaben aus dem Feld, auf das diese Adresse zeigt.",

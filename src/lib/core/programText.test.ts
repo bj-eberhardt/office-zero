@@ -6,6 +6,26 @@ import type { Instruction, OpCode, ProgramComment } from './types';
 const ops: OpCode[] = ['input', 'output', 'store', 'load', 'add', 'sub', 'jump', 'jumpZero', 'jumpNegative', 'bumpUp', 'bumpDown', 'mod', 'jumpEmpty'];
 
 describe('Office Zero program text', () => {
+  it('round-trips memory names independently of executable rows', () => {
+    const parsed = parseProgramText('MEM 5 Zähler\nLOAD 2\nMEM 2  a -- b  ', ops, { memorySlots: [2, 5] });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.instructions).toHaveLength(1);
+    const source = serializeProgramText(parsed.instructions, parsed.comments, parsed.memoryNames);
+    expect(source).toContain('MEM 2 a -- b\nMEM 5 Zähler\n\n    LOAD 2');
+    expect(parseProgramText(source, ops)).toMatchObject({ memoryNames: { 2: 'a -- b', 5: 'Zähler' } });
+  });
+
+  it.each([
+    ['MEM 3 x', 'invalid-operand'],
+    ['MEM 2', 'missing-name'],
+    ['MEM 2 abcdefg', 'long-name'],
+    ['MEM 2 x\nMEM 02 y', 'duplicate-address'],
+  ])('reports invalid metadata in %s', (source, code) => {
+    const result = parseProgramText(source, ops, { memorySlots: [2] });
+    expect(result).toEqual({ ok: false, error: { code, line: source.split('\n').length } });
+  });
+
   it('round-trips direct and indirect addresses with jump labels', () => {
     const source = 'a:\nINPUT\nSTORE 0\nLOAD [0]\nADD [1]\nSUB [1]\nBUMP UP [0]\nBUMP DOWN [0]\nSTORE [1]\nMOD [1]\nJUMP EMPTY a\nJUMP a';
     const parsed = parseProgramText(source, ops, { allowIndirect: true, memorySlots: [0, 1] });
@@ -76,6 +96,16 @@ describe('Office Zero program text', () => {
     expect(serializeProgramText(parsed.instructions, parsed.comments)).toBe(exported);
   });
 
+  it('preserves consecutive comments at a label and after the last instruction', () => {
+    const parsed = parseProgramText('JUMP a\na:\nCOMMENT iterate\nCOMMENT out\nOUTPUT\nCOMMENT one\nCOMMENT two', ops);
+    if (!parsed.ok) throw new Error(parsed.error.code);
+    expect(parsed.comments.map(({ text }) => text)).toEqual(['iterate', 'out', 'one', 'two']);
+    expect(parsed.instructions[0].operand).toBe(parsed.instructions[1].id);
+    expect(serializeProgramText(parsed.instructions, parsed.comments)).toContain(
+      'a:\n    COMMENT iterate\n    COMMENT out\n    OUTPUT\n    COMMENT one\n    COMMENT two\n'
+    );
+  });
+
   it('round-trips a comment after the final command', () => {
     const instructions: Instruction[] = [{ id: 'output', op: 'output' }];
     const comments: ProgramComment[] = [{ id: 'tail', text: 'End note' }];
@@ -87,8 +117,16 @@ describe('Office Zero program text', () => {
     expect(serializeProgramText(parsed.instructions, parsed.comments)).toBe(exported);
   });
 
-  it('ignores overlong comments', () => {
-    const parsed = parseProgramText('INPUT\nCOMMENT this comment is much too long\nOUTPUT', ops);
+  it('preserves 20 Unicode characters in comments before and after commands', () => {
+    const text = '1234567890123456789📦';
+    const parsed = parseProgramText(`COMMENT ${text}\nINPUT\nCOMMENT ${text}`, ops);
+    if (!parsed.ok) throw new Error('Expected valid program');
+    expect(parsed.comments.map(comment => comment.text)).toEqual([text, text]);
+    expect(serializeProgramText(parsed.instructions, parsed.comments)).toContain(`COMMENT ${text}\n    INPUT\n    COMMENT ${text}\n`);
+  });
+
+  it('ignores comments longer than 20 characters', () => {
+    const parsed = parseProgramText('INPUT\nCOMMENT 123456789012345678901\nOUTPUT', ops);
     expect(parsed).toMatchObject({ ok: true, instructions: [{ op: 'input' }, { op: 'output' }], comments: [] });
   });
 
@@ -98,13 +136,21 @@ describe('Office Zero program text', () => {
     },
   );
 
+  it('preserves separate labels between trailing comments and at the end', () => {
+    const source = '    JUMP a\n    JUMP b\n    COMMENT one\na:\n    COMMENT two\nb:\n';
+    const parsed = parseProgramText(source, ops);
+
+    if (!parsed.ok) throw new Error(parsed.error.code);
+    expect(serializeProgramText(parsed.instructions, parsed.comments)).toContain(source);
+    expect(parsed.instructions.map(({ operand }) => jumpTargetIndex(parsed.instructions, operand))).toEqual([2, 2]);
+  });
+
   it.each([
     ['INPUT\nJUMP nowhere', 'unknown-label', 2],
     ['INPUT\nSTORE [0]', 'indirect-address', 2],
     ['INPUT\nSTORE 100', 'invalid-operand', 2],
     ['a:\nINPUT\na:\nOUTPUT', 'duplicate-label', 3],
     ['INPUT\nWHAT', 'unknown-command', 2],
-    ['INPUT\nJUMP end\nend:', 'unknown-label', 2],
   ])('reports code and line for invalid text %s', (text, code, line) => {
     expect(parseProgramText(text, ops)).toMatchObject({ ok: false, error: { code, line } });
   });

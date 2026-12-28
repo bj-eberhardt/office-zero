@@ -10,7 +10,7 @@ type MessageKey = keyof typeof en.messages;
 type MessageParameters = Readonly<Record<string, string | number>>;
 
 export function t(language: Language, key: MessageKey, parameters: MessageParameters = {}): string {
-  return translations[language][key].replace(/\{([a-zA-Z]\w*)\}/g, (_, name: string) => {
+  return translations[language][key].replace(/\{([a-zA-Z]\w*)}/g, (_, name: string) => {
     if (!Object.hasOwn(parameters, name)) throw new Error(`Missing parameter ${name} for message ${key}`);
     return String(parameters[name]);
   });

@@ -6,6 +6,17 @@ export function inputValues(input: TestInput) {
     : Array.from({ length: input.max - input.min + 1 }, (_, index) => input.min + index);
 }
 
+// Playback uses case zero. Keep the original round intact for scoring and replay.
+export function withVisibleTest(level: LevelDefinition, index: number): LevelDefinition {
+  const selected = level.testCases[index];
+  if (!selected?.hidden) return level;
+  const testCases = level.testCases.slice();
+  testCases.splice(index, 1);
+  testCases[0] = { ...testCases[0], hidden: true };
+  testCases.unshift({ ...selected, hidden: false });
+  return { ...level, testCases };
+}
+
 export function resolveLevel(config: LevelConfig, seed: number): LevelDefinition {
   if (!config.testPlan) return config;
   const { testPlan, ...level } = config;

@@ -46,7 +46,7 @@
       [5,5,9,2,8,2,4,4,4]
     ]
   },
-  "challenge": { "size": 29, "speed": 90 },
+  "challenge": { "size": 29, "speed": 87 },
   "examples": [
     { "inbox": [8, 2, 4, 0, 0, 9], "outbox": [4, 0] },
     { "inbox": [5, 5, 9, 2, 8, 2, 4, 4, 4], "outbox": [5, 2, 4] }

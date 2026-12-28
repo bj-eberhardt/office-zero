@@ -12,6 +12,7 @@ describe('debug speed references', () => {
   it.each([
     ['11-adjustment-entries', 56, 8],
     ['17-letter-distance', 44, 36],
+    ['32-warehouse-coordinates', 471, 29],
   ])('selects the faster program for %s even when it uses more commands', (id, steps, size) => {
     const level = levels.find((candidate) => candidate.id === id);
     if (!level) throw new Error(`Missing assignment ${id}`);

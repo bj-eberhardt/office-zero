@@ -73,6 +73,12 @@ describe('level memory layout', () => {
     expect(validateLevel({ ...level, feedback: null })).toBe(false);
   });
 
+  it('rejects warehouse grids that cannot fit the available memory slots', () => {
+    const level = config('32-warehouse-coordinates');
+    expect(validateLevel({ ...level, warehouseGrid: { columns: 4, rows: 1 } })).toBe(false);
+    expect(validateLevel({ ...level, warehouseGrid: { columns: 0, rows: 5 } })).toBe(false);
+  });
+
   it('rejects duplicate or invalid memory addresses', () => {
     expect(validateLevel({ ...config('04-the-interim-archive'), memorySlots: [0, 0] })).toBe(false);
     expect(validateLevel({ ...config('04-the-interim-archive'), memorySlots: [-1] })).toBe(false);
