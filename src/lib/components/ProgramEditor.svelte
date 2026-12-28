@@ -71,6 +71,7 @@
   $: copyMessage = copyStatus === 'copying' ? null : copyStatus;
 
   onDestroy(() => {
+    clearDrag();
     copyStatus = null;
     clearTimeout(copyFeedbackTimer);
   });
@@ -306,17 +307,15 @@
 
   function startDrag(event: DragEvent, item: Dragged) {
     if (!event.dataTransfer) return;
+    if (touch) {
+      event.preventDefault();
+      return;
+    }
     if (item.kind.startsWith('move-') && event.target instanceof Element && event.target.closest('[data-operand-picker], .remove-line, .jump-handle')) {
       event.preventDefault();
       return;
     }
-    const listTop = list.getBoundingClientRect().top - list.scrollTop;
-    dropMidpoints = Array.from(list.querySelectorAll<HTMLElement>('[data-row-position]'), (row) => {
-      const bounds = row.getBoundingClientRect();
-      return bounds.top - listTop + bounds.height / 2;
-    });
-    dragged = item;
-    dropIndex = null;
+    beginDrag(item);
     event.dataTransfer.effectAllowed = item.kind.startsWith('new-') ? 'copy' : 'move';
     event.dataTransfer.setData('text/plain', 'id' in item ? item.id : item.kind === 'new-command' ? item.op : 'comment');
     if (item.kind.startsWith('move-') && event.currentTarget instanceof HTMLElement) {
@@ -325,14 +324,128 @@
     }
   }
 
+  function beginDrag(item: Dragged) {
+    const listTop = list.getBoundingClientRect().top - list.scrollTop;
+    dropMidpoints = Array.from(list.querySelectorAll<HTMLElement>('[data-row-position]'), (row) => {
+      const bounds = row.getBoundingClientRect();
+      return bounds.top - listTop + bounds.height / 2;
+    });
+    dragged = item;
+    dropIndex = null;
+  }
+
+  let touch: {
+    pointer: number;
+    handle: HTMLElement;
+    item: Dragged;
+    x: number;
+    y: number;
+    scrollHost: Element;
+  } | null = null;
+  let scrollFrame = 0;
+  let suppressClick = false;
+
+  $: if (workflowMinimized && touch) clearDrag();
+
+  function touchSource(handle: HTMLElement, item: Dragged) {
+    function ignoreDragClick(event: MouseEvent) {
+      if (suppressClick && event.detail > 0) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        suppressClick = false;
+      }
+    }
+
+    function start(event: PointerEvent) {
+      suppressClick = false;
+      if (event.pointerType !== 'touch' || !event.isPrimary || touch || dragged) return;
+      const panel = list.closest('.workflow-float');
+      const scrollHost = panel && getComputedStyle(panel).overflowY === 'auto' ? panel : document.scrollingElement!;
+      handle.setPointerCapture(event.pointerId);
+      touch = { pointer: event.pointerId, handle, item, x: event.clientX, y: event.clientY, scrollHost };
+    }
+
+    handle.addEventListener('click', ignoreDragClick, true);
+    handle.addEventListener('pointerdown', start);
+    handle.addEventListener('pointermove', moveTouch);
+    handle.addEventListener('pointerup', finishTouch);
+    handle.addEventListener('pointercancel', cancelTouch);
+    handle.addEventListener('lostpointercapture', cancelTouch);
+    return {
+      update(next: Dragged) { item = next; },
+      destroy() {
+        if (touch?.handle === handle) clearDrag();
+        handle.removeEventListener('click', ignoreDragClick, true);
+        handle.removeEventListener('pointerdown', start);
+        handle.removeEventListener('pointermove', moveTouch);
+        handle.removeEventListener('pointerup', finishTouch);
+        handle.removeEventListener('pointercancel', cancelTouch);
+        handle.removeEventListener('lostpointercapture', cancelTouch);
+      },
+    };
+  }
+
+  function moveTouch(event: PointerEvent) {
+    if (touch?.pointer !== event.pointerId) return;
+    if (!dragged) {
+      if (Math.hypot(event.clientX - touch.x, event.clientY - touch.y) < 8) return;
+      beginDrag(touch.item);
+      suppressClick = true;
+    }
+    cancelAnimationFrame(scrollFrame);
+    updateTouch(event);
+  }
+
+  function updateTouch(event: PointerEvent) {
+    if (!touch) return;
+    const { clientX, clientY } = event;
+    const { scrollHost } = touch;
+    const bounds = list.getBoundingClientRect();
+    const panel = scrollHost === document.scrollingElement ? null : scrollHost.getBoundingClientRect();
+    const top = Math.max(0, panel?.top ?? 0, palette.getBoundingClientRect().bottom);
+    const bottom = Math.min(window.innerHeight, panel?.bottom ?? window.innerHeight);
+    if (clientX < bounds.left || clientX >= bounds.right || clientY < Math.max(top, bounds.top) || clientY >= Math.min(bottom, bounds.bottom)) {
+      dropIndex = null;
+      return;
+    }
+    dropIndex = slotAt(clientY);
+    const margin = Math.min(60, (bottom - top) / 4);
+    const direction = clientY > bottom - margin ? 1 : clientY < top + margin ? -1 : 0;
+    if (!direction) return;
+    const distance = direction > 0 ? bounds.bottom - clientY - 12 : clientY - bounds.top - 12;
+    if (distance < 1) return;
+    scrollFrame = requestAnimationFrame(() => {
+      const before = scrollHost.scrollTop;
+      scrollHost.scrollTop += direction * Math.min(10, distance);
+      if (scrollHost.scrollTop !== before) updateTouch(event);
+    });
+  }
+
+  function finishTouch(event: PointerEvent) {
+    if (touch?.pointer !== event.pointerId) return;
+    if (dragged) updateTouch(event);
+    if (dropIndex !== null) applyDrop(dropIndex);
+    else clearDrag();
+  }
+
+  function cancelTouch(event: PointerEvent) {
+    if (touch?.pointer === event.pointerId) clearDrag();
+  }
+
   function clearDrag() {
+    if (touch) {
+      cancelAnimationFrame(scrollFrame);
+      const { handle, pointer } = touch;
+      touch = null;
+      if (handle.hasPointerCapture(pointer)) handle.releasePointerCapture(pointer);
+    }
     dragged = null;
     dropIndex = null;
     dropMidpoints = [];
   }
 
-  function slotAt(event: DragEvent) {
-    const pointerY = event.clientY - list.getBoundingClientRect().top + list.scrollTop;
+  function slotAt(clientY: number) {
+    const pointerY = clientY - list.getBoundingClientRect().top + list.scrollTop;
     for (const [index, midpoint] of dropMidpoints.entries()) {
       // Chromium truncates drag coordinates. Treat the center pixel as a drop after the row.
       if (pointerY + 1 <= midpoint) return index;
@@ -344,7 +457,7 @@
     if (!dragged) return;
     event.preventDefault();
     if (event.dataTransfer) event.dataTransfer.dropEffect = dragged.kind.startsWith('new-') ? 'copy' : 'move';
-    dropIndex = slotAt(event);
+    dropIndex = slotAt(event.clientY);
   }
 
   function handleDragLeave(event: DragEvent) {
@@ -358,7 +471,11 @@
   function handleDrop(event: DragEvent) {
     if (!dragged) return;
     event.preventDefault();
-    const slot = slotAt(event);
+    applyDrop(slotAt(event.clientY));
+  }
+
+  function applyDrop(slot: number) {
+    if (!dragged) return;
     if (dragged.kind === 'new-command') {
       add(dragged.op, slot);
     } else if (dragged.kind === 'new-comment') {
@@ -436,7 +553,7 @@
       <div class="command-palette" bind:this={palette} data-testid="command-palette" role="group" aria-label={t(language, 'commands')}>
       <div class="command-buttons">
         {#each availableOps as op}
-          <button class="command-chip" data-testid={`command-${op}`} data-walkthrough-anchor={op} draggable="true" on:dragstart={(event) => startDrag(event, { kind: 'new-command', op })} on:dragend={clearDrag} on:click={() => add(op)} title={descriptionFor(language, op)}>
+          <button class="command-chip" data-testid={`command-${op}`} data-walkthrough-anchor={op} use:touchSource={{ kind: 'new-command', op }} draggable="true" on:dragstart={(event) => startDrag(event, { kind: 'new-command', op })} on:dragend={clearDrag} on:click={() => add(op)} title={descriptionFor(language, op)}>
             {labelFor(op)}
           </button>
         {/each}
@@ -445,6 +562,7 @@
           data-testid="command-comment"
           type="button"
           draggable="true"
+          use:touchSource={{ kind: 'new-comment' }}
           bind:this={addCommentButton}
           aria-haspopup="dialog"
           on:dragstart={(event) => startDrag(event, { kind: 'new-comment' })}
@@ -493,6 +611,7 @@
               <button
                 type="button"
                 class="drag-handle"
+                use:touchSource={{ kind: 'move-comment', id: row.key }}
                 data-testid="comment-handle"
                 aria-label={t(language, 'moveComment')}
                 title={t(language, 'moveComment')}
@@ -519,6 +638,7 @@
             {:else}
               <button
                 class="drag-handle"
+                use:touchSource={{ kind: 'move-instruction', id: row.key }}
                 data-testid="instruction-handle"
                 draggable="true"
                 aria-label={`${row.line} · ${labelFor(row.instruction.op)} · ${t(language, 'moveInstruction')}`}
@@ -657,6 +777,7 @@
   }
   .command-palette { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 6px; margin: 15px 0; position: sticky; top: 0; z-index: 2; padding: 0 5px; background: transparent; }
   .command-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+  .command-chip, .drag-handle { touch-action: none; user-select: none; }
   .command-chip {
     padding: 7px 8px;
     color: #d6e5d7;

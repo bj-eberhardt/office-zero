@@ -12,13 +12,14 @@ test('captures the README screenshots', { tag: '@sequential' }, async ({ page })
   await page.clock.install({ time: new Date('2025-06-15T12:00:00Z') });
   await page.addInitScript(() => {
     const getRandomValues = crypto.getRandomValues.bind(crypto);
-    Object.defineProperty(crypto, 'getRandomValues', {
-      value: <T extends ArrayBufferView>(array: T): T => {
-        if (array instanceof Uint32Array && array.length === 1) array[0] = 123456789;
-        else getRandomValues(array);
+    const seededRandomValues: typeof crypto.getRandomValues = (array) => {
+      if (array instanceof Uint32Array && array.length === 1) {
+        array[0] = 123456789;
         return array;
       }
-    });
+      return getRandomValues(array);
+    };
+    Object.defineProperty(crypto, 'getRandomValues', { value: seededRandomValues });
   });
   await page.goto('/en/');
   await expect(page.getByTestId('welcome-screen')).toBeVisible();

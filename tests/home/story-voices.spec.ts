@@ -40,6 +40,14 @@ async function observeAudio(page: Page, blockAutoplay = false) {
   }, blockAutoplay);
 }
 
+function finishCurrentVoice(page: Page) {
+  return page.evaluate(() => {
+    const audioWindow: Window & { currentVoice?: AudioBufferSourceNode } = window;
+    if (!audioWindow.currentVoice) throw new Error('No story voice has started');
+    audioWindow.currentVoice.dispatchEvent(new Event('ended'));
+  });
+}
+
 function audioEvents(page: Page, key: 'voiceStarts' | 'voiceStops') {
   return page.evaluate((name) => Number(document.documentElement.dataset[name] ?? 0), key);
 }
@@ -73,7 +81,7 @@ test.describe('story voices', () => {
     await pause.click();
     expect(await audioEvents(page, 'voiceStarts')).toBe(2);
     expect(await page.evaluate(() => Number(document.documentElement.dataset.offset))).toBeGreaterThan(0);
-    await page.evaluate(() => (window as Window & { currentVoice: AudioBufferSourceNode }).currentVoice.dispatchEvent(new Event('ended')));
+    await finishCurrentVoice(page);
 
     await page.clock.fastForward(12_000);
     await expect.poll(() => audioEvents(page, 'voiceStarts'), { timeout: 15_000 }).toBe(3);
@@ -127,7 +135,7 @@ test.describe('story voices', () => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
     expect(await audioEvents(page, 'voiceStarts')).toBe(2);
-    await page.evaluate(() => (window as Window & { currentVoice: AudioBufferSourceNode }).currentVoice.dispatchEvent(new Event('ended')));
+    await finishCurrentVoice(page);
     await page.clock.fastForward(12_000);
     await expect.poll(() => audioEvents(page, 'voiceStarts'), { timeout: 15_000 }).toBe(3);
   });
