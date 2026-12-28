@@ -380,6 +380,8 @@ test.describe('campaign story', () => {
     const toggle = rail.getByTestId('toggle-level-rail');
     const heading = rail.getByTestId('level-rail-heading');
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(heading.getByRole('heading', { name: 'Level', exact: true })).toHaveCount(0);
+    await expect(rail.getByRole('heading').first()).toBeVisible();
     await expect(heading).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 
     for (const expanded of [true, false]) {
@@ -426,6 +428,105 @@ test.describe('campaign story', () => {
     }
   });
 
+  test.describe('horizontal level rail', () => {
+    test.use({ hasTouch: true, isMobile: true, reducedMotion: 'reduce', dismissPrologue: false });
+
+    test('keeps one left-aligned Level heading above the scrolling levels', async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await seedProfile(page, { selectedLevelId: '01-the-intake-switch', preferences: { levelRailCollapsed: false } });
+      await page.goto('/');
+      const rail = page.getByTestId('level-rail');
+      const heading = rail.getByTestId('level-rail-heading');
+      const first = rail.getByTestId('level-01-the-intake-switch');
+      const last = rail.getByTestId('level-56-closed-by-head-office');
+      await expect(first).toBeInViewport();
+      await expect(heading.getByRole('heading', { name: 'Level', exact: true })).toBeVisible();
+      await expect(rail.getByRole('heading')).toHaveCount(1);
+      const start = (await heading.boundingBox())!;
+      expect(start.x).toBe((await rail.boundingBox())!.x);
+      expect(start.y + start.height).toBeLessThanOrEqual((await first.boundingBox())!.y);
+
+      await last.evaluate(item => item.scrollIntoView({ inline: 'end', block: 'nearest', behavior: 'instant' }));
+
+      await expect(last).toBeInViewport();
+      await expect(first).not.toBeInViewport();
+      expect(await heading.boundingBox()).toEqual(start);
+    });
+
+    test('separates the prologue and each level while keeping replay inside its tile', async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await seedProfile(page, { completed: ['01-the-intake-switch'], selectedLevelId: '01-the-intake-switch' });
+      await page.goto('/');
+
+      const intro = page.getByTestId('open-campaign-prologue');
+      const first = page.getByTestId('level-01-the-intake-switch');
+      const replay = page.getByTestId('story-replay-01-the-intake-switch');
+      const second = page.getByTestId('level-02-the-recurring-file');
+      await expect(replay).toBeInViewport({ ratio: 1 });
+      await expect(intro).not.toHaveCSS('border-color', 'rgba(0, 0, 0, 0)');
+      const introBox = (await intro.boundingBox())!;
+      const firstBox = (await first.boundingBox())!;
+      const replayBox = (await replay.boundingBox())!;
+      const nextBox = (await second.boundingBox())!;
+      expect(firstBox.x - (introBox.x + introBox.width)).toBeGreaterThanOrEqual(8);
+      expect(replayBox.x).toBeCloseTo(firstBox.x + firstBox.width, 0);
+      expect(nextBox.x - (replayBox.x + replayBox.width)).toBeGreaterThanOrEqual(8);
+
+      await intro.tap();
+      await expect(page.getByTestId('campaign-prologue')).toBeVisible();
+    });
+
+    test('reserves the full replay hit area between consecutive long German level names', async ({ page }) => {
+      await page.setViewportSize({ width: 384, height: 832 });
+      const levels = ['17-letter-distance', '18-correcting-the-scan-order'];
+      await seedProfile(page, {
+        completed: ['16-discrepancy-log', ...levels],
+        selectedLevelId: levels[0],
+        preferences: { reducedMotion: true },
+      });
+      await page.goto('/');
+
+      for (const levelId of levels) {
+        const replay = page.getByTestId(`story-replay-${levelId}`);
+        await replay.evaluate(button => button.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' }));
+        await expect(replay).toBeInViewport({ ratio: 1 });
+
+        // A button can be inside the viewport but covered by the next level.
+        const button = (await replay.boundingBox())!;
+        await page.touchscreen.tap(button.x + button.width - 4, button.y + button.height / 2);
+        await expect(page.getByTestId('story-dialog')).toHaveAttribute('data-after-level', levelId);
+        await page.getByTestId('story-close').tap();
+        await expect(page.getByTestId('story-dialog')).toBeHidden();
+      }
+    });
+
+    for (const [width, height] of [[320, 740], [384, 832], [390, 844], [412, 915], [740, 390]]) {
+      test(`keeps the active level and its replay button fully tappable at ${width}px`, async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await seedProfile(page, {
+          completed: ['17-letter-distance', '18-correcting-the-scan-order'],
+          selectedLevelId: '18-correcting-the-scan-order',
+        });
+
+        await page.goto('/');
+
+        const current = page.getByTestId('level-18-correcting-the-scan-order');
+        const replay = page.getByTestId('story-replay-18-correcting-the-scan-order');
+        await expect(current).toHaveAttribute('aria-current', 'step');
+        await expect(replay).toBeInViewport({ ratio: 1 });
+        await expect(current).toBeInViewport({ ratio: 1 });
+        const bounds = (await replay.boundingBox())!;
+        expect(bounds.width).toBeGreaterThanOrEqual(48);
+        expect(bounds.height).toBeGreaterThanOrEqual(48);
+
+        await replay.tap({ position: { x: 5, y: 5 } });
+
+        await expect(page.getByTestId('story-dialog')).toHaveAttribute('data-after-level', '18-correcting-the-scan-order');
+        await expect(current).toHaveAttribute('aria-current', 'step');
+      });
+    }
+  });
+
   test('offers replay directly on completed levels and scrolls the active level into view on load', async ({ page }) => {
     await page.setViewportSize({ width: 768, height: 600 });
     await seedProfile(page, { completed: ['11-adjustment-entries'], selectedLevelId: '12-balance-makeover' });
@@ -434,6 +535,7 @@ test.describe('campaign story', () => {
     await expect(page.getByTestId('open-story-archive')).toHaveCount(0);
     const replay = page.getByTestId('level-rail').getByTestId('story-replay-11-adjustment-entries');
     await expect(replay).toBeHidden();
+    await expect(page.getByTestId('level-rail-heading').getByRole('heading', { name: 'Level', exact: true })).toHaveCount(0);
     const currentLevel = page.getByTestId('level-12-balance-makeover');
     await expect(currentLevel).toHaveAttribute('aria-current', 'step');
     await expect.poll(() => currentLevel.evaluate((item) => {

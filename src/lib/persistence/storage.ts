@@ -1,3 +1,4 @@
+import { createId } from '#lib/createId';
 import type { EvaluationResult, Language, Program } from '#lib/core/types';
 import type { ProfileTransfer } from './profileTransfer';
 import { defaultProfilePreferences, mergeLevelProgress, normalizeProfileName, recordSolutionProof } from './profiles';
@@ -122,7 +123,7 @@ export function createProfile(value: string, language: Language): Promise<Player
     const profiles = transaction.objectStore(PROFILES);
     const normalized = await requireAvailableProfileName(profiles, value);
     const profile: PlayerProfile = {
-      id: crypto.randomUUID(),
+      id: createId(),
       ...normalized,
       preferences: { ...defaultProfilePreferences(language), walkthroughPending: true },
       selectedLevelId: null,
@@ -153,7 +154,7 @@ export function importProfile(value: string, transfer: ProfileTransfer): Promise
     const profiles = transaction.objectStore(PROFILES);
     const normalized = await requireAvailableProfileName(profiles, value);
     const { selectedLevelId, seenScenes, progress, preferences, proofs } = transfer;
-    const id = crypto.randomUUID();
+    const id = createId();
     const profile: PlayerProfile = {
       id, ...normalized, selectedLevelId, seenScenes, progress, proofs,
       preferences: { ...preferences, workflowPosition: null, walkthroughPending: false },
