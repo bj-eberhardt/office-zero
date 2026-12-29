@@ -1,7 +1,7 @@
 import { parseProgramText } from '#lib/core/programText';
 import type { Language, LevelConfig, Program } from '#lib/core/types';
 import type { CampaignSession } from '#lib/persistence/campaignSession';
-import { defaultProfilePreferences, mergeLevelProgress, type PlayerProfile, type ProfilePreferences } from '#lib/persistence/profiles';
+import { defaultProfilePreferences, recordCompletion, type PlayerProfile, type ProfilePreferences } from '#lib/persistence/profiles';
 import { debugMessages } from './messages';
 import { getFastestReference, referencePrograms } from './references';
 
@@ -11,7 +11,7 @@ const SELECTED_LEVEL_KEY = 'office-zero-debug-selected-level';
 const PREFERENCES_KEY = 'office-zero-debug-preferences';
 const PROFILE_KEY = 'office-zero-debug-profile';
 
-type DebugProfile = Pick<PlayerProfile, 'progress' | 'seenScenes'>;
+type DebugProfile = Pick<PlayerProfile, 'progress' | 'seenScenes' | 'proofs'>;
 
 function loadDebugProfile(): DebugProfile {
   const saved = sessionStorage.getItem(PROFILE_KEY);
@@ -19,7 +19,7 @@ function loadDebugProfile(): DebugProfile {
     try {
       const profile: Partial<DebugProfile> | null = JSON.parse(saved);
       if (profile?.progress && Array.isArray(profile.seenScenes)) {
-        return { progress: profile.progress, seenScenes: profile.seenScenes };
+        return { progress: profile.progress, seenScenes: profile.seenScenes, proofs: profile.proofs };
       }
     } catch (error) {
       console.error('Could not read the debug profile', error);
@@ -58,10 +58,14 @@ export function createDebugSession(language: Language, url: URL) {
     selectLevel: async (id) => sessionStorage.setItem(SELECTED_LEVEL_KEY, id),
     loadPrograms: async (levelId) => [...programs.values()].filter((program) => program.levelId === levelId),
     saveProgram: async (program) => { programs.set(program.id, program); },
-    saveProgress: async (levelId, result, completedAt) => {
+    saveProgress: async (levelId, result, completedAt, proof) => {
       if (!result.passed) return;
-      const entry = mergeLevelProgress(profile.progress[levelId], result, completedAt);
-      saveProfile({ ...profile, progress: { ...profile.progress, [levelId]: entry } });
+      const entry = recordCompletion(profile.progress[levelId], profile.proofs?.[levelId], result, completedAt, proof);
+      saveProfile({
+        ...profile,
+        progress: { ...profile.progress, [levelId]: entry.progress },
+        proofs: { ...profile.proofs, [levelId]: entry.proofs },
+      });
       return entry;
     },
     saveSeenScene: async (levelId) => {
@@ -77,6 +81,7 @@ export function createDebugSession(language: Language, url: URL) {
   return {
     session,
     progress: profile.progress,
+    proofs: profile.proofs,
     seenScenes: profile.seenScenes,
     preferences,
     selectedLevel: sessionStorage.getItem(SELECTED_LEVEL_KEY),

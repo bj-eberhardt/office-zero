@@ -1,7 +1,7 @@
 import { createId } from '#lib/createId';
 import type { EvaluationResult, Language, Program } from '#lib/core/types';
 import type { ProfileTransfer } from './profileTransfer';
-import { defaultProfilePreferences, mergeLevelProgress, normalizeProfileName, recordSolutionProof } from './profiles';
+import { defaultProfilePreferences, normalizeProfileName, recordCompletion } from './profiles';
 import type { PlayerProfile, ProfileListEntry, ProfilePreferences, SolutionProof } from './profiles';
 
 const DB_NAME = 'office-zero';
@@ -216,14 +216,10 @@ export function saveSeenScene(id: string, levelId: string) {
 export function saveLevelProgress(id: string, levelId: string, result: EvaluationResult, completedAt: number, proof: SolutionProof) {
   return updateProfile(id, (profile) => {
     const proofs = profile.proofs ??= {};
-    const savedProofs = recordSolutionProof(proofs[levelId], proof, result.speed);
-    proofs[levelId] = savedProofs;
-    const progress = mergeLevelProgress(profile.progress[levelId], {
-      ...result,
-      bestSize: savedProofs.size.instructions.length,
-    }, completedAt);
-    profile.progress[levelId] = progress;
-    return progress;
+    const saved = recordCompletion(profile.progress[levelId], proofs[levelId], result, completedAt, proof);
+    proofs[levelId] = saved.proofs;
+    profile.progress[levelId] = saved.progress;
+    return saved;
   });
 }
 

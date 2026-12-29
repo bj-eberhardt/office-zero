@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Program } from '#lib/core/types';
-import { defaultProfilePreferences, type PlayerProfile } from './profiles';
+import { defaultProfilePreferences, type PlayerProfile, type SolutionProof } from './profiles';
 import { decodeProfileTransfer, encodeProfileTransfer, ProfileTransferError, suggestProfileName } from './profileTransfer';
 
 const levelId = '01-the-intake-switch';
@@ -30,6 +30,30 @@ const program: Program = {
 };
 
 describe('profile transfer', () => {
+  it('preserves comments and board names on verified solutions', () => {
+    const archive = '04-the-interim-archive';
+    const annotated = {
+      seed: 0,
+      instructions: [
+        { id: 'a', op: 'input' }, { id: 'b', op: 'store', operand: 0 },
+        { id: 'c', op: 'input' }, { id: 'd', op: 'output' },
+        { id: 'e', op: 'load', operand: 0 }, { id: 'f', op: 'output' },
+      ],
+      comments: program.comments,
+      memoryNames: { 0: 'first' },
+    } satisfies SolutionProof;
+    const scored = { ...annotated, steps: 12 };
+    const saved = {
+      ...profile,
+      progress: { [archive]: profile.progress[levelId] },
+      proofs: { [archive]: { size: scored, speed: scored } },
+    };
+
+    const restored = decodeProfileTransfer(encodeProfileTransfer(saved, []).source);
+
+    expect(restored.transfer.proofs[archive].size).toMatchObject(annotated);
+  });
+
   it.each([1, 2, 3])('rejects profile file version %s', (version) => {
     const source = JSON.parse(encodeProfileTransfer(profile, []).source);
     expect(() => decodeProfileTransfer(JSON.stringify({ ...source, version })))

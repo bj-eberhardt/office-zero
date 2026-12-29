@@ -1,12 +1,12 @@
 import type { EvaluationResult, Program } from '#lib/core/types';
-import type { LevelProgress, ProfilePreferences, SolutionProof } from './profiles';
+import type { ProfilePreferences, recordCompletion, SolutionProof } from './profiles';
 import { loadPrograms, saveLevelProgress, savePreferences, saveProgram, saveSeenScene, saveSelectedLevel } from './storage';
 
 export interface CampaignSession {
   selectLevel: (id: string) => Promise<void>;
   loadPrograms: (levelId: string) => Promise<Program[]>;
   saveProgram: (program: Program) => Promise<void>;
-  saveProgress: (id: string, result: EvaluationResult, completedAt: number, proof: SolutionProof) => Promise<LevelProgress | undefined>;
+  saveProgress: (id: string, result: EvaluationResult, completedAt: number, proof: SolutionProof) => Promise<ReturnType<typeof recordCompletion> | undefined>;
   saveSeenScene: (id: string) => Promise<void>;
   savePreferences: (preferences: Partial<ProfilePreferences>) => Promise<void>;
 }

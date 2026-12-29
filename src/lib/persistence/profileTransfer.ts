@@ -137,17 +137,17 @@ function isProgress(value: unknown): value is TransferPayload['progress'] {
   );
 }
 
-function isSolutionProof(value: unknown): value is SolutionProof {
+function isSolutionProof(value: unknown, slots: readonly number[] | undefined): value is SolutionProof {
   return isRecord(value) && typeof value.seed === 'number' && (value.seed >>> 0) === value.seed
-    && isProgramContent(value.instructions);
-}
-
-function isProofPair(value: unknown): value is SolutionProofPair {
-  return isRecord(value) && isSolutionProof(value.size) && isSolutionProof(value.speed);
+    && validMemoryNames(value.memoryNames, slots)
+    && isProgramContent(value.instructions, value.comments);
 }
 
 function isProofs(value: unknown): value is TransferPayload['proofs'] {
-  return isRecord(value) && Object.entries(value).every(([id, entry]) => isId(id) && isProofPair(entry));
+  return isRecord(value) && Object.entries(value).every(([id, entry]) => {
+    const slots = levels.find((level) => level.id === id)?.memorySlots;
+    return isId(id) && isRecord(entry) && isSolutionProof(entry.size, slots) && isSolutionProof(entry.speed, slots);
+  });
 }
 
 function isInstruction(value: unknown): value is Instruction {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mergeLevelProgress, normalizeProfileName, recordSolutionProof } from './profiles';
+import { matchingProofs, mergeLevelProgress, normalizeProfileName, recordSolutionProof } from './profiles';
 
 describe('profile names', () => {
   it('uses the same key across Unicode composition, case, and surrounding spaces', () => {
@@ -36,7 +36,16 @@ describe('level progress', () => {
     const fast = { seed: 2, instructions: [...short.instructions, { id: 'two', op: 'output' as const }] };
     const first = recordSolutionProof(undefined, short, 20);
     const improved = recordSolutionProof(first, fast, 12);
-    const replay = recordSolutionProof(improved, { ...fast, seed: 3 }, 16);
+    const replay = recordSolutionProof(improved, { ...fast, seed: 3 }, 12);
     expect(replay).toEqual({ size: { ...short, steps: 20 }, speed: { ...fast, steps: 12 } });
+  });
+
+  it('only offers solutions matching the historical records', () => {
+    const proofs = recordSolutionProof(undefined, { seed: 0, instructions: [{ id: 'a', op: 'input' }] }, 10);
+    const progress = { completedAt: 1, sizePassed: true, speedPassed: true, bestSize: 1, bestSpeed: 8 };
+
+    expect(matchingProofs(progress, proofs)).toEqual({ size: proofs.size });
+    expect(matchingProofs(progress, undefined)).toEqual({});
+    expect(matchingProofs({ ...progress, bestSize: 0, bestSpeed: 10 }, proofs)).toEqual({ speed: proofs.speed });
   });
 });
