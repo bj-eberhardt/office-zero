@@ -26,6 +26,43 @@ test('puts the objective directly below the level description on desktop and mob
   }
 });
 
+test('restores a saved solution and undoes the entire replacement on mobile', async ({ page }) => {
+  // Given
+  const level = '04-the-interim-archive';
+  const draft = { id: 'draft', levelId: level, instructions: [], updatedAt: 1, memoryNames: { 0: 'draft' } };
+  await seedProfile(page, {
+    selectedLevelId: level,
+    completed: ['03-stamp-order', level],
+    programs: [draft],
+    preferences: { reducedMotion: true },
+  });
+  await page.goto('/');
+  await page.getByTestId('control-report-toggle').click();
+  const source = page.getByTestId('officezero-program-source');
+  await source.fill('MEM 0 first\nCOMMENT Hold\nINPUT\nSTORE 0\nINPUT\nOUTPUT\nLOAD 0\nOUTPUT');
+  await page.getByTestId('officezero-program-apply').click();
+  await page.getByTestId('run-program').click();
+  await page.getByTestId('close-success-dialog').click();
+  await page.getByTestId('program-undo').click();
+  await expect(page.getByTestId('board-memory-0')).toHaveAttribute('data-name', 'draft');
+  await page.reload();
+  await page.setViewportSize({ width: 390, height: 840 });
+
+  // When
+  await page.getByTestId('load-best-size').press('Enter');
+
+  // Then
+  await expect(page.getByTestId('load-best-size')).toHaveAttribute('data-loaded', 'true');
+  await expect(page.getByTestId('load-best-speed')).toHaveAttribute('data-loaded', 'false');
+  await expect(page.getByTestId('program-row')).toHaveCount(6);
+  await expect(page.getByTestId('comment-row')).toHaveCount(1);
+  await expect(page.getByTestId('board-memory-0')).toHaveAttribute('data-name', 'first');
+  await page.getByTestId('program-undo').click();
+  await expect(page.getByTestId('program-row')).toHaveCount(0);
+  await expect(page.getByTestId('comment-row')).toHaveCount(0);
+  await expect(page.getByTestId('board-memory-0')).toHaveAttribute('data-name', 'draft');
+});
+
 test('loads and replaces solutions in debug without saving to the regular campaign', { tag: '@sequential' }, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openWorkspace(page);
@@ -91,6 +128,8 @@ test('tracks and resets speed and command records in an isolated debug profile',
   await expect(progress.getByTestId('best-speed')).toHaveAttribute('data-steps', '23');
   const firstCompletion = await progress.getAttribute('data-completed-at');
   expect(firstCompletion).not.toBeNull();
+  await expect(progress.getByTestId('load-best-speed')).toBeEnabled();
+  await expect(progress.getByTestId('load-best-size')).toBeEnabled();
 
   await page.getByTestId('debug-mode').click();
   await page.getByTestId('debug-apply-speed-solution').click();
@@ -103,12 +142,27 @@ test('tracks and resets speed and command records in an isolated debug profile',
   await result.getByTestId('close-success-dialog').click();
   await expect(progress.getByTestId('best-speed')).toHaveAttribute('data-steps', '16');
   await expect(progress.getByTestId('best-size')).toHaveText('3/3');
+  await page.getByTestId('reset-program').click();
+  await page.getByTestId('step-program').click();
+  await expect(page.getByTestId('playback-step-count')).toHaveAttribute('data-steps', '1');
+  await progress.getByTestId('load-best-size').click();
+  await expect(page.getByTestId('playback-timeline')).toHaveCount(0);
+  await expect(page.getByTestId('program-row')).toHaveCount(3);
+  await page.getByTestId('program-undo').click();
+  await expect(page.getByTestId('program-row')).toHaveCount(11);
+  await page.getByTestId('command-input').click();
+  await progress.getByTestId('load-best-speed').click();
+  await expect(progress.getByTestId('load-best-speed')).toHaveAttribute('data-loaded', 'true');
+  await expect(progress.getByTestId('load-best-speed')).toHaveAttribute('data-loaded', 'false');
+  await expect(page.getByTestId('program-row')).toHaveCount(11);
   await expect(entry.getByTestId('level-star-speed')).toBeVisible();
   await expect(entry.getByTestId('level-star-size')).toBeVisible();
 
   await page.reload();
   await expect(progress.getByTestId('best-speed')).toHaveAttribute('data-steps', '16');
   await expect(progress).toHaveAttribute('data-completed-at', firstCompletion!);
+  await progress.getByTestId('load-best-speed').click();
+  await expect(page.getByTestId('program-row')).toHaveCount(11);
   await expect(entry.getByTestId('level-star-speed')).toBeVisible();
   expect((await readProfiles(page))[0].progress).toEqual({});
 

@@ -9,6 +9,8 @@
   import WelcomeScreen from '#lib/components/WelcomeScreen.svelte';
   import MessageCircle from '@lucide/svelte/icons/message-circle';
   import BookOpen from '@lucide/svelte/icons/book-open';
+  import FolderOpen from '@lucide/svelte/icons/folder-open';
+  import Check from '@lucide/svelte/icons/check';
   import ChevronLeft from '@lucide/svelte/icons/chevron-left';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Maximize from '@lucide/svelte/icons/maximize';
@@ -42,7 +44,7 @@
   import { t } from '#lib/content/i18n';
   import { createCampaignSession, type CampaignSession } from '#lib/persistence/campaignSession';
   import type { ProfileTransfer } from '#lib/persistence/profileTransfer';
-  import { DEFAULT_STORY_VOICES_ENABLED, mergeLevelProgress, PROFILE_CHANGES_CHANNEL, type LevelProgress, type PlayerProfile, type ProfileListEntry, type ProfilePreferences, type ProfileSummary } from '#lib/persistence/profiles';
+  import { DEFAULT_STORY_VOICES_ENABLED, matchingProofs, mergeLevelProgress, PROFILE_CHANGES_CHANNEL, type LevelProgress, type LevelProofs, type PlayerProfile, type ProfileListEntry, type ProfilePreferences, type ProfileSummary, type SolutionProof } from '#lib/persistence/profiles';
   import { createProfile, deleteProfile, getLastProfile, importProfile, listProfiles, ProfileStorageError, readProfileForTransfer, selectProfile } from '#lib/persistence/storage';
   import type { WorkerVariant } from '#lib/persistence/workerPreference';
   import { playTone, unlockAudio } from '#lib/audio';
@@ -80,6 +82,9 @@
   let workerHintSeen = false;
   let arrival = false;
   let progress: Record<string, LevelProgress> = {};
+  let proofs: Record<string, LevelProofs> = {};
+  let loadedRecord: keyof LevelProofs | null = null;
+  let recordFeedbackTimer: ReturnType<typeof setTimeout>;
   let seenScenes: string[] = [];
   let storyWindow: StoryWindow | null = null;
   let unlockedLevels: boolean[] = [];
@@ -159,6 +164,8 @@
   $: chapter = chapterFor(level.id);
   $: completedLevels = Object.keys(progress);
   $: currentProgress = progress[level.id];
+  $: records = matchingProofs(currentProgress, proofs[level.id]);
+  $: recordLoadingDisabled = loadingProgram || selectingLevel || Boolean(retryProgramLoad) || stepping || Boolean(walkthroughPractice);
   $: speedTestRunCount = level.testCases.filter(({ benchmark }) => benchmark !== false).length;
   $: availableStoryIds = debugBuild && debugTools ? levels.map(({ id }) => id) : completedLevels;
   $: unlockedLevels = levels.map((_, index) => isLevelUnlocked(index, completedLevels, allowAllLevels));
@@ -214,6 +221,7 @@
       if (activeProfile || profilesOpen) void refreshProfiles(false);
     };
     const cleanup = () => {
+      clearTimeout(recordFeedbackTimer);
       mounted = false;
       window.removeEventListener('resize', keepWorkflowInViewport);
       window.removeEventListener('focus', checkProfiles);
@@ -227,6 +235,7 @@
           debugTools = createDebugSession(language, url);
           session = debugTools.session;
           progress = debugTools.progress;
+          proofs = debugTools.proofs ?? {};
           seenScenes = debugTools.seenScenes;
           allowAllLevels = true;
           debugPanel = DebugPanel;
@@ -307,12 +316,14 @@
   }
 
   function clearSession() {
+    clearRecordFeedback();
     closeWalkthrough();
     resetRun();
     activeProfile = null;
     session = null;
     appView = 'home';
     progress = {};
+    proofs = {};
     seenScenes = [];
     selectedLevelIndex = 0;
     roundSeed = 0;
@@ -347,6 +358,7 @@
     await tick();
     if (!mounted) return;
     activeProfile = { id: profile.id, name: profile.name };
+    proofs = profile.proofs ?? {};
     progress = Object.fromEntries(Object.entries(profile.progress).map(([id, entry]) => {
       const bestSize = entry.bestSize ?? profile.proofs?.[id]?.size?.instructions.length;
       return [id, bestSize === undefined ? entry : { ...entry, bestSize }];
@@ -604,6 +616,7 @@
   }
 
   function showLevel(owner: CampaignSession, index: number, introduceCommands: boolean) {
+    clearRecordFeedback();
     const levelId = levels[index].id;
     showAssignmentIntro = introduceCommands && ((debugBuild && debugTools !== null) || !Object.hasOwn(progress, levelId));
     introducedCommands = showAssignmentIntro ? levels[index].unlocks : [];
@@ -644,6 +657,7 @@
   }
 
   function updateProgram(next: Program) {
+    clearRecordFeedback();
     if (next.instructions !== activeProgram.instructions) {
       if (walkthroughStep === 'handoff' && !walkthroughPractice) closeWalkthrough();
       resetRun();
@@ -673,6 +687,18 @@
       },
       updatedAt: Date.now(),
     });
+  }
+
+  function clearRecordFeedback() {
+    clearTimeout(recordFeedbackTimer);
+    loadedRecord = null;
+  }
+
+  function loadRecord(goal: keyof LevelProofs, proof: SolutionProof) {
+    const { instructions, comments, memoryNames } = structuredClone(proof);
+    applySource(instructions, comments, memoryNames);
+    loadedRecord = goal;
+    recordFeedbackTimer = setTimeout(clearRecordFeedback, 2500);
   }
 
   function setMemoryName(address: number, name: string) {
@@ -735,12 +761,14 @@
       const owner = session;
       const { id: levelId } = level;
       const completedAt = Date.now();
-      const proof = { seed: roundSeed, instructions: program.instructions };
+      const { instructions, comments, memoryNames } = program;
+      const proof = { seed: roundSeed, instructions, comments, memoryNames };
       progress = { ...progress, [levelId]: mergeLevelProgress(progress[levelId], evaluation, completedAt) };
       if (owner) queueSave(async () => {
         const saved = await owner.saveProgress(levelId, evaluation, completedAt, proof);
         if (saved && session === owner) {
-          progress = { ...progress, [levelId]: mergeLevelProgress(saved, progress[levelId] ?? saved, completedAt) };
+          proofs = { ...proofs, [levelId]: saved.proofs };
+          progress = { ...progress, [levelId]: mergeLevelProgress(saved.progress, progress[levelId] ?? saved.progress, completedAt) };
         }
       });
       await flushSaves();
@@ -1346,6 +1374,7 @@
               data-completed={Boolean(currentProgress)} data-size-passed={currentProgress?.sizePassed ?? false}
               data-speed-passed={currentProgress?.speedPassed ?? false} data-completed-at={currentProgress?.completedAt}>
               <h2 id="mission-progress-heading">{debugBuild && debugTools ? debugTools.progressTitle(language) : t(language, 'progress.title')}</h2>
+              <span class="record-status" role="status">{loadedRecord ? t(language, loadedRecord === 'size' ? 'progress.loadedSize' : 'progress.loadedSpeed') : ''}</span>
               <dl>
                 <div>
                   <dt>{t(language, 'progress.levelComplete')}</dt>
@@ -1355,6 +1384,14 @@
                   <div>
                     <dt>{t(language, 'progress.commands')}</dt>
                     <dd data-testid="saved-size-goal">
+                      {#if records.size}
+                        {@const shortest = records.size}
+                        <button class="load-record" data-testid="load-best-size" data-loaded={loadedRecord === 'size'} disabled={recordLoadingDisabled}
+                          title={t(language, 'progress.loadSize')} aria-label={t(language, 'progress.loadSize')}
+                          on:click={() => loadRecord('size', shortest)}>
+                          <svelte:component this={loadedRecord === 'size' ? Check : FolderOpen} size={16} aria-hidden="true" />
+                        </button>
+                      {/if}
                       <span class="progress-ratio" data-testid="best-size">{currentProgress?.bestSize ?? '—'}/{level.challenge.size}</span>
                       <GoalStatus {language} passed={currentProgress?.sizePassed ?? false} />
                     </dd>
@@ -1367,6 +1404,14 @@
                       </small>
                     </dt>
                     <dd data-testid="saved-speed-goal">
+                      {#if records.speed}
+                        {@const fastest = records.speed}
+                        <button class="load-record" data-testid="load-best-speed" data-loaded={loadedRecord === 'speed'} disabled={recordLoadingDisabled}
+                          title={t(language, 'progress.loadSpeed')} aria-label={t(language, 'progress.loadSpeed')}
+                          on:click={() => loadRecord('speed', fastest)}>
+                          <svelte:component this={loadedRecord === 'speed' ? Check : FolderOpen} size={16} aria-hidden="true" />
+                        </button>
+                      {/if}
                       <span class="progress-ratio" data-testid="best-speed" data-steps={currentProgress?.bestSpeed} data-target={level.challenge.speed}>
                         {t(language, 'speedTestScore', { steps: currentProgress?.bestSpeed ?? '—', limit: level.challenge.speed })}
                       </span>

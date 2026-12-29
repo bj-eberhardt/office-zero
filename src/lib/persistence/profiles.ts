@@ -1,4 +1,4 @@
-import type { EvaluationResult, Instruction, Language } from '#lib/core/types';
+import type { EvaluationResult, Language, Program } from '#lib/core/types';
 import type { PlaybackSpeed } from '#lib/playbackSpeed';
 import type { WorkerVariant } from './workerPreference';
 
@@ -26,9 +26,8 @@ export interface LevelProgress {
   bestSpeed?: number;
 }
 
-export interface SolutionProof {
+export interface SolutionProof extends Pick<Program, 'instructions' | 'comments' | 'memoryNames'> {
   seed: number;
-  instructions: Instruction[];
 }
 
 export interface SolutionProofPair {
@@ -97,9 +96,33 @@ export function recordSolutionProof(
   proof: SolutionProof,
   steps: number,
 ): LevelProofs {
-  const scored = { seed: proof.seed, instructions: proof.instructions, steps };
+  const scored = { ...proof, steps };
   return {
     size: !previous || scored.instructions.length < previous.size.instructions.length ? scored : previous.size,
     speed: !previous || scored.steps < previous.speed.steps ? scored : previous.speed,
   };
+}
+
+export function matchingProofs(progress?: LevelProgress, proofs?: LevelProofs): Partial<LevelProofs> {
+  if (!progress || !proofs) return {};
+  return {
+    size: proofs.size.instructions.length === progress.bestSize ? proofs.size : undefined,
+    speed: proofs.speed.steps === progress.bestSpeed ? proofs.speed : undefined,
+  };
+}
+
+export function recordCompletion(
+  previous: LevelProgress | undefined,
+  previousProofs: LevelProofs | undefined,
+  result: EvaluationResult,
+  completedAt: number,
+  proof: SolutionProof,
+) {
+  const proofs = recordSolutionProof(previousProofs, proof, result.speed);
+  const progress = mergeLevelProgress(previous, {
+    ...result,
+    bestSize: proofs.size.instructions.length,
+    bestSpeed: proofs.speed.steps,
+  }, completedAt);
+  return { progress, proofs };
 }
