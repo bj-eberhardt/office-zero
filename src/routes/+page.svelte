@@ -1482,7 +1482,7 @@
         {#key `${activeProfile?.id ?? 'preview'}-${level.id}-${roundSeed}-${compactOffice}`}
           <OfficeScene
             canEditMemory={!loadingProgram && !retryProgramLoad}
-            memoryNames={activeProgram.memoryNames}
+            memoryNames={activeProgram.memoryNames ?? {}}
             onEditMemory={() => { if (running) paused = true; }}
             onSaveMemory={setMemoryName}
             compact={compactOffice}

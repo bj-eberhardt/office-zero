@@ -183,6 +183,7 @@ for (const assignment of [
       programs: assignment.saved ? [{
         id: 'saved-workflow', levelId: assignment.id, updatedAt: 1,
         instructions: [{ id: 'saved-load', op: 'load', operand: 3 }],
+        memoryNames: { 3: 'stamp' },
       }] : [],
     });
     await page.goto('/');
@@ -194,6 +195,10 @@ for (const assignment of [
     const rows = editor.getByTestId('program-row');
     const scene = page.getByTestId('office-stage');
 
+    const errors: Error[] = [];
+    page.on('pageerror', (error) => errors.push(error));
+    const slot = page.getByTestId('board-memory-3');
+    if (assignment.saved) await expect(slot).toHaveAttribute('data-name', 'stamp');
     await page.getByTestId('walkthrough-help').click();
     await expect(tour).toHaveAttribute('data-step', 'orientation');
     await expect(page.getByTestId('walkthrough-preview')).toBeHidden();
@@ -204,6 +209,7 @@ for (const assignment of [
     await tour.getByTestId('walkthrough-next').click();
     await expect(tour).toHaveAttribute('data-step', 'insert');
     await expect(rows).toHaveCount(0);
+    if (assignment.saved) await expect(slot).toHaveAttribute('data-name', '');
     const command = editor.getByTestId(`command-${assignment.command}`);
     await expect(command).toBeFocused();
     await command.click();
@@ -216,6 +222,8 @@ for (const assignment of [
 
     await expect(rows).toHaveCount(assignment.saved ? 1 : 0);
     if (assignment.saved) await expect(rows.first()).toHaveAttribute('data-instruction-id', 'saved-load');
+    if (assignment.saved) await expect(slot).toHaveAttribute('data-name', 'stamp');
+    expect(errors).toEqual([]);
     await expect(scene).toHaveAttribute('data-held-value', 'null');
   });
 }
