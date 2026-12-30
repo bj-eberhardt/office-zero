@@ -41,6 +41,16 @@ Write short programs to help an office worker process packages. Pick values up f
 - Assignments tested against multiple inputs, with optional program-size and speed goals.
 - Browser-based progress and programs, with no backend; installable as a PWA.
 
+## ☕ Support this project | Unterstütze dieses Projekt
+
+If you enjoy playing Office Zero or find it helpful for learning programming, you can support its continued development by buying me a virtual coffee. Thank you!
+
+Wenn dir Office Zero Spaß macht oder dir beim Programmierenlernen hilft, kannst du die Weiterentwicklung mit einem virtuellen Kaffee unterstützen. Vielen Dank!
+
+<p align="center">
+  <a href="https://www.buymeacoffee.com/bjeberhardt"><img src="https://img.shields.io/badge/Buy_me_a_coffee-FFBC49?style=for-the-badge&logo=buymeacoffee&logoColor=101D2D" alt="Buy me a coffee" /></a>
+</p>
+
 ## Run locally
 
 Requires Node.js and npm.
