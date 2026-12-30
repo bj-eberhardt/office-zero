@@ -21,24 +21,22 @@ Schreibe kurze Programme, um einem Büroangestellten bei der Verarbeitung von Pa
 <table>
   <tr>
     <td width="33%" valign="top">
-      <a href="docs/screenshots/welcome-en.png"><img src="docs/screenshots/welcome-en.png" width="400" alt="Startbildschirm von Office Zero mit dem Büroangestellten und Paketförderbändern" /></a><br />
+      <a href="docs/screenshots/welcome-de.png"><img src="docs/screenshots/welcome-de.png" width="400" alt="Startbildschirm von Office Zero mit dem Büroangestellten und Paketförderbändern" /></a><br />
       <strong>Arbeitsbeginn</strong><br />
       Lerne den Angestellten kennen und betritt das Büro.
     </td>
     <td width="33%" valign="top">
-      <a href="docs/screenshots/gameplay-en.png"><img src="docs/screenshots/gameplay-en.png" width="400" alt="Programmieroberfläche von Office Zero mit einer Anweisungsliste und der Büroszene" /></a><br />
+      <a href="docs/screenshots/gameplay-de.png"><img src="docs/screenshots/gameplay-de.png" width="400" alt="Programmieroberfläche von Office Zero mit einer Anweisungsliste und der Büroszene" /></a><br />
       <strong>Schreibe ein Programm</strong><br />
       Kombiniere Befehle und löse damit die Paketaufgaben.
     </td>
     <td width="33%" valign="top">
-      <a href="docs/screenshots/story-en.png"><img src="docs/screenshots/story-en.png" width="400" alt="Illustrierte Story-Szene aus dem Small Process Department" /></a><br />
+      <a href="docs/screenshots/story-de.png"><img src="docs/screenshots/story-de.png" width="400" alt="Illustrierte Story-Szene aus dem Small Process Department" /></a><br />
       <strong>Entdecke die Geschichte</strong><br />
       Begleite die Menschen und Pakete durch die Kampagne.
     </td>
   </tr>
 </table>
-
-*Die Screenshots zeigen die englische Spielversion.*
 
 ### Das erwartet dich
 
@@ -87,7 +85,7 @@ npm run build:debug
 npm run test:e2e:screenshots
 ```
 
-Der Playwright-Test schreibt die drei Bilder nach `docs/screenshots/`. Prüfe und committe die aktualisierten Bilder, wenn sich das Aussehen der App ändert. Für einen HTML-Bericht führe `npm run test:e2e -- --reporter=html` und anschließend `npx playwright show-report` aus.
+Der Playwright-Test schreibt sechs Bilder (drei pro Sprache) nach `docs/screenshots/`. Prüfe und committe die aktualisierten Bilder, wenn sich das Aussehen der App ändert. Für einen HTML-Bericht führe `npm run test:e2e -- --reporter=html` und anschließend `npx playwright show-report` aus.
 
 HTML- und JUnit-Berichte für Unit-Tests erzeugst du mit `npm run test:ci`. Die Berichte werden in `test-results/unit/` gespeichert; die Pull-Request-CI archiviert sie sieben Tage lang als Artefakt `unit-test-reports`.
 
@@ -190,7 +188,7 @@ npm run build:debug
 npm run test:e2e:screenshots
 ```
 
-The Playwright test writes the three images to `docs/screenshots/`. Review and commit updated images when the app's appearance changes. For an HTML report, run `npm run test:e2e -- --reporter=html` and then `npx playwright show-report`.
+The Playwright test writes six images (three per language) to `docs/screenshots/`. Review and commit updated images when the app's appearance changes. For an HTML report, run `npm run test:e2e -- --reporter=html` and then `npx playwright show-report`.
 
 To generate HTML and JUnit reports for unit tests, run `npm run test:ci`. Reports are written to `test-results/unit/`; pull request CI archives them as the `unit-test-reports` artifact for seven days.
 

@@ -68,17 +68,6 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Build app
         run: npm run ${{ matrix.build }}
-      - name: Generate README screenshots
-        if: matrix.build == 'build:debug'
-        run: npm run test:e2e:screenshots
-      - name: Upload generated German README screenshots
-        if: matrix.build == 'build:debug'
-        uses: actions/upload-artifact@v7
-        with:
-          name: german-readme-screenshots
-          path: docs/screenshots/*-de.png
-          if-no-files-found: error
-          retention-days: 7
       - name: Run browser tests
         run: npm run ${{ matrix.test }} -- --workers=${{ matrix.workers }} --reporter=line,html --retries=3 --trace=on-first-retry
       - name: Upload Playwright report and results
