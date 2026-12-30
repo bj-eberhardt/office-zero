@@ -178,7 +178,7 @@
 <svelte:window on:keydown={dismissWithEscape} />
 
 {#if spotlight}
-  <div class="spotlight" aria-hidden="true" style:left={`${spotlight.left}px`} style:top={`${spotlight.top}px`}
+  <div class="spotlight" data-testid="walkthrough-spotlight" aria-hidden="true" style:left={`${spotlight.left}px`} style:top={`${spotlight.top}px`}
     style:width={`${spotlight.width}px`} style:height={`${spotlight.height}px`}></div>
 {/if}
 {#each belts as belt}
@@ -220,7 +220,7 @@
 </section>
 
 <style>
-  .spotlight { position: fixed; z-index: 20; pointer-events: none; border: 1px solid var(--gold); border-radius: 12px; box-shadow: 0 0 0 200vmax #07100fc9; }
+  .spotlight { position: fixed; z-index: 20; pointer-events: none; border: 1px solid var(--gold); border-radius: 12px; box-shadow: 0 0 0 200vmax rgb(7 16 15 / .48); }
   .belt-outline { position: fixed; z-index: 20; pointer-events: none; border: 1px solid var(--gold); border-radius: 8px; }
   .walkthrough-card { position: fixed; z-index: 21; left: auto; right: 12px; top: auto; bottom: auto; inset-block-end: 12px; width: min(340px, calc(100vw - 24px)); display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 12px; padding: 14px; border: 1px solid var(--gold); border-radius: 12px; background: #192b29; box-shadow: 0 10px 32px #07100f99; color: var(--cream); }
   .walkthrough-card.anchored { right: auto; bottom: auto; }

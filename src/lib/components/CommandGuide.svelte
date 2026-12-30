@@ -91,6 +91,9 @@
     {#if allowIndirect && !(introduction && introHint)}
       <p class="address-help" data-testid="indirect-address-help">{t(language, 'indirectAddressHelp')}</p>
     {/if}
+    {#if !introduction && !hintsOnly}
+      <p class="breakpoint-help" data-testid="breakpoint-help">{t(language, 'breakpointHelp')}</p>
+    {/if}
     <dl>
       {#each commands as { op, label } (op)}
         <div class="guide-entry" data-testid="command-guide-entry" data-op={op}>
@@ -174,6 +177,7 @@
   .additional-hints summary:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
   .additional-hints p { margin: 0 0 12px; line-height: 1.45; }
   dl { margin: 12px 0 0; }
+  .breakpoint-help { margin: 10px 0 0; color: var(--muted); font-size: .86rem; line-height: 1.4; }
   .address-help { margin: 12px 0 0; color: var(--muted); line-height: 1.45; }
   .guide-entry {
     padding: 12px 0;
@@ -188,6 +192,7 @@
   form { display: flex; flex: none; justify-content: flex-end; margin-top: 12px; }
   @media (min-width: 761px) {
     .command-guide { width: min(calc(100% - 32px), 840px); }
+    .breakpoint-help + dl .guide-entry { padding-block: 8px; }
     .guide-entry {
       display: grid;
       grid-template-columns: 9rem minmax(0, 1fr);

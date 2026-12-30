@@ -39,6 +39,7 @@
   import { getWalkthroughInstruction } from '#lib/content/walkthroughExercise';
   import { createInitialState, evaluate, step } from '#lib/core/interpreter';
   import { createId } from '#lib/createId';
+  import { BreakpointGate, copyInstructions } from '#lib/core/breakpoints';
   import { buildPlayback, makePlaybackFrame, type PlaybackFrame } from '#lib/core/playback';
   import type { EvaluationResult, Instruction, Language, MachineState, OpCode, Program, SimulationEvent } from '#lib/core/types';
   import { t } from '#lib/content/i18n';
@@ -138,6 +139,10 @@
   let debugPanel: typeof import('#lib/debug/session').DebugPanel | null = null;
   let debugTools: ReturnType<typeof import('#lib/debug/session').createDebugSession> | null = null;
   let activeInstructionId: string | null = null;
+  const breakpointGate = new BreakpointGate();
+  // Keep deleted instruction IDs until reload so undo can restore their marks.
+  const sessionBreakpoints = new Map<string, Set<string>>();
+  let breakpoints = new Set<string>();
   let levelRail: HTMLElement;
   let railHeading: HTMLDivElement;
   let railItems: HTMLDivElement;
@@ -170,6 +175,10 @@
   $: availableStoryIds = debugBuild && debugTools ? levels.map(({ id }) => id) : completedLevels;
   $: unlockedLevels = levels.map((_, index) => isLevelUnlocked(index, completedLevels, allowAllLevels));
   $: activeProgram = walkthroughPractice?.program ?? program;
+  $: breakpointKey = JSON.stringify([activeProfile?.id, activeProgram.levelId]);
+  $: breakpoints = sessionBreakpoints.get(breakpointKey) ?? new Set<string>();
+  $: haltedInstructionId = paused && breakpointGate.stoppedAt && breakpoints.has(breakpointGate.stoppedAt)
+    ? breakpointGate.stoppedAt : null;
   $: hasNext = hasNextInstruction(activeProgram, history[position]?.state);
   $: canResumeFromPosition = position > 0 && hasNext;
   $: canStep = (!running || paused) && !stepping && hasNext && !loadingProgram && !retryProgramLoad;
@@ -695,8 +704,8 @@
   }
 
   function loadRecord(goal: keyof LevelProofs, proof: SolutionProof) {
-    const { instructions, comments, memoryNames } = structuredClone(proof);
-    applySource(instructions, comments, memoryNames);
+    const { instructions, comments } = copyInstructions(proof.instructions, proof.comments);
+    applySource(instructions, comments, structuredClone(proof.memoryNames));
     loadedRecord = goal;
     recordFeedbackTimer = setTimeout(clearRecordFeedback, 2500);
   }
@@ -707,6 +716,31 @@
     if (name) memoryNames[address] = name;
     else delete memoryNames[address];
     applySource(activeProgram.instructions, activeProgram.comments, memoryNames);
+  }
+
+  function toggleBreakpoint(id: string) {
+    const next = new Set(breakpoints);
+    if (next.has(id)) {
+      next.delete(id);
+      if (breakpointGate.stoppedAt === id) {
+        breakpointGate.reset();
+        activeInstructionId = null;
+      }
+    } else {
+      next.add(id);
+    }
+    sessionBreakpoints.set(breakpointKey, next);
+    breakpoints = next;
+  }
+
+  function stopBeforeInstruction(id: string) {
+    if (!running || !breakpointGate.stopBefore(id, breakpoints)) return false;
+    paused = true;
+    activeInstructionId = id;
+    void tick().then(() => {
+      if (breakpointGate.stoppedAt === id) programEditor?.revealBreakpoint();
+    });
+    return true;
   }
 
   function runProgram() {
@@ -860,6 +894,7 @@
   function seekTo(index: number, rewind: PlaybackFrame | null = null) {
     const frame = history[index];
     if (!frame) return;
+    breakpointGate.reset();
     position = index;
     running = false;
     paused = false;
@@ -873,6 +908,7 @@
   }
 
   function resetRun() {
+    breakpointGate.reset();
     if (walkthroughPractice && walkthroughStep === 'handoff') walkthroughStep = 'execute';
     running = false;
     paused = false;
@@ -1456,7 +1492,7 @@
             {workerHintSeen}
             onWorkerHintShown={markWorkerHintSeen}
             {workerVariant} onToggleWorkerVariant={toggleWorkerVariant}
-            onPlaybackComplete={finishPlayback} onEventPlayed={trackPlayback} onInstructionStarted={highlightInstruction}
+            {stopBeforeInstruction} onPlaybackComplete={finishPlayback} onEventPlayed={trackPlayback} onInstructionStarted={highlightInstruction}
           />
         {/key}
         <div class="scene-footer" class:controls-only={cardHeight + 24 > viewportHeight} bind:offsetHeight={footerHeight}>
@@ -1522,6 +1558,7 @@
           style:top={workflowPosition ? `${workflowPosition.y}px` : undefined}
         >
           <ProgramEditor bind:this={programEditor} program={activeProgram} availableOps={level.availableOps} memorySlots={level.memorySlots} warehouseGrid={level.warehouseGrid} allowIndirect={level.allowIndirect} {activeInstructionId} onChange={updateProgram} onDialogDismiss={showResultWhenReady} onWorkflowPointerDown={startWorkflowDrag} onWorkflowPointerMove={moveWorkflowPanel} onWorkflowPointerUp={stopWorkflowDrag} onWorkflowKeyDown={nudgeWorkflowPanel} {language} {reducedMotion} walkthroughActive={walkthroughStep !== null}
+            {breakpoints} {haltedInstructionId} onToggleBreakpoint={toggleBreakpoint}
             practiceInstruction={walkthroughStep === 'insert' || walkthroughStep === 'execute' ? walkthroughInstruction : undefined} />
         </div>
         <ControlReport program={activeProgram} {level} {result} {failure} {language} onApply={applySource} />

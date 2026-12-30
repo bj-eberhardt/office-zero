@@ -4,6 +4,11 @@ import { seedProfile } from './profileStorage';
 
 test.use({ dismissWalkthrough: false, dismissCommandIntro: false });
 
+async function expectTranslucentSpotlight(page: Page) {
+  const spotlight = page.getByTestId('walkthrough-spotlight');
+  await expect(spotlight).toHaveCSS('box-shadow', /rgba\(\d+, \d+, \d+, 0\.[345]\d*\)/);
+}
+
 async function expectHelpBesideLevel(page: Page) {
   const name = page.getByTestId('header-level-name');
   const help = page.getByTestId('walkthrough-help');
@@ -33,6 +38,7 @@ test('guides a new player from the first instruction to a visible package pickup
   await expect(page.getByTestId('command-intro')).toBeHidden();
   await invitation.getByTestId('walkthrough-start').click();
   await expect(tour).toHaveAttribute('data-step', 'orientation');
+  await expectTranslucentSpotlight(page);
   await expect(tour.getByTestId('walkthrough-skip')).toHaveCount(0);
   await tour.getByTestId('walkthrough-next').click();
   await expect(tour).toHaveAttribute('data-step', 'belts');
@@ -225,6 +231,7 @@ test.describe('touch walkthrough', () => {
     const step = page.getByTestId('step-program');
 
     await invitation.getByTestId('walkthrough-start').tap();
+    await expectTranslucentSpotlight(page);
     await expectHelpBesideLevel(page);
     await page.getByTestId('toggle-language').tap();
     await expect(page.getByTestId('app')).toHaveAttribute('lang', 'en');
