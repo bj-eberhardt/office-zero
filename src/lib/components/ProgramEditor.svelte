@@ -26,6 +26,9 @@
   export let memorySlots: number[] = [];
   export let allowIndirect = false;
   export let activeInstructionId: string | null = null;
+  export let breakpoints: ReadonlySet<string> = new Set();
+  export let haltedInstructionId: string | null = null;
+  export let onToggleBreakpoint: (id: string) => void = () => {};
   export let onChange: (program: Program) => void;
   export let onDialogDismiss: (() => void) | undefined = undefined;
   export let onWorkflowPointerDown: (event: PointerEvent) => void = () => {};
@@ -46,6 +49,17 @@
   let dropMidpoints: number[] = [];
   let list: HTMLDivElement;
   let palette: HTMLDivElement;
+
+  export function revealBreakpoint() {
+    const panel = list?.closest('.workflow-float');
+    const row = list?.querySelector('[data-halted="true"]')?.closest('.program-line');
+    if (!panel || !row || workflowMinimized || panel.scrollHeight <= panel.clientHeight) return;
+    const bounds = row.getBoundingClientRect();
+    const top = palette.getBoundingClientRect().bottom + 8;
+    const bottom = panel.getBoundingClientRect().bottom - 8;
+    if (bounds.top < top) panel.scrollTop += bounds.top - top;
+    else if (bounds.bottom > bottom) panel.scrollTop += bounds.bottom - bottom;
+  }
 
   export function revealCurrentInstruction() {
     const row = list.querySelector('[aria-current="step"]');
@@ -599,6 +613,7 @@
           class="program-line"
           class:comment-line={row.kind === 'comment'}
           class:active-line={row.kind === 'instruction' && !row.preview && activeInstructionId === row.key}
+          class:halted-line={row.kind === 'instruction' && !row.preview && haltedInstructionId === row.key}
           class:drag-source={dragged && 'id' in dragged && dragged.id === row.key}
           class:drop-preview={row.preview}
           data-testid={row.preview ? 'drop-preview' : row.kind === 'comment' ? 'comment-row' : 'program-row'}
@@ -660,9 +675,20 @@
                 on:keydown={(event) => moveWithKeyboard(event, row.index)}
               >⠿</button>
             {/if}
-            <span class="line-number">
-              <span class="playhead" aria-hidden="true">▸</span>{row.line === null ? '—' : String(row.line).padStart(2, '0')}
-            </span>
+            {#if row.preview || row.line === null}
+              <span class="line-number" aria-hidden="true">—</span>
+            {:else}
+              {@const marked = breakpoints.has(row.key)}
+              {@const halted = haltedInstructionId === row.key}
+              {@const hint = t(language, marked ? 'removeBreakpoint' : 'setBreakpoint', { line: row.line })}
+              <button type="button" class="line-number" data-testid="breakpoint" data-halted={halted}
+                aria-pressed={marked} aria-label={hint} title={hint}
+                on:click={() => onToggleBreakpoint(row.key)}>
+                <span class="breakpoint-dot" aria-hidden="true"></span>
+                {String(row.line).padStart(2, '0')}
+                <span class="playhead" aria-hidden="true">▸</span>
+              </button>
+            {/if}
             <span class="instruction-name">{labelFor(row.instruction.op)}</span>
             {#if row.preview}
               {#if needsMemoryOperand(row.instruction.op)}
@@ -680,7 +706,7 @@
                   onSelect={(operand) => updateOperand(row.key, operand)}
                 />
               {/if}
-              <button class="remove-line" on:click={() => remove(row.index)} aria-label={t(language, 'removeLine', { line: program.instructions.findIndex(({ id }) => id === row.key) + 1 })}>×</button>
+              <button class="remove-line" data-testid="remove-instruction" on:click={() => remove(row.index)} aria-label={t(language, 'removeLine', { line: program.instructions.findIndex(({ id }) => id === row.key) + 1 })}>×</button>
               {#if isJump(row.instruction.op)}
                 {@const targetIndex = jumpRow(labelledInstructions, lines, row.instruction)}
                 <button
@@ -835,7 +861,7 @@
     box-shadow: inset 3px 0 var(--gold);
   }
   .active-line .line-number, .active-line .instruction-name { color: #ffdc97; }
-  .playhead { visibility: hidden; color: var(--gold); }
+  .playhead { position: absolute; right: -5px; visibility: hidden; color: var(--gold); }
   .active-line .playhead { visibility: visible; }
   .drag-source { opacity: .38; }
   .drop-preview {
@@ -891,7 +917,13 @@
   .jump-handle:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
   .jump-handle:active { cursor: grabbing; }
   .jump-handle.unlinked { border-color: var(--danger); color: var(--danger); }
-  .line-number { display: flex; align-items: center; gap: 3px; width: 27px; color: #91a7a0; font: .68rem 'DM Mono', monospace; }
+  .line-number { position: relative; display: flex; align-items: center; gap: 4px; width: 27px; color: #91a7a0; font: .68rem 'DM Mono', monospace; }
+  button.line-number { min-height: 26px; padding: 0; border: 0; border-radius: 4px; background: transparent; }
+  button.line-number:hover, button.line-number:focus-visible { background: #293d39; color: var(--ink); }
+  .breakpoint-dot { flex: 0 0 8px; height: 8px; border: 1px solid #718c84; border-radius: 50%; }
+  .line-number[aria-pressed="true"] .breakpoint-dot { background: #ff8876; border-color: #ff8876; }
+  .halted-line { background: #49302c; border-color: #ff8876; box-shadow: inset 3px 0 #ff8876; }
+  .halted-line .breakpoint-dot { outline: 1px solid #ffd1c6; outline-offset: 2px; }
   .instruction-name { flex: 1; color: var(--cream); font: .74rem 'DM Mono', monospace; }
   .comment-line { background: #1a2928; }
   .comment-display {

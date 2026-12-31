@@ -38,6 +38,7 @@
   export let playbackSpeed: PlaybackSpeed = 1;
   export let onPlaybackComplete: (id: number) => void = () => {};
   export let onEventPlayed: (count: number) => void = () => {};
+  export let stopBeforeInstruction: (instructionId: string) => boolean = () => false;
   export let onInstructionStarted: (instructionId: string) => void = () => {};
   export let snapshot: Snapshot | null = null;
   export let rewindFrom: (Snapshot & { events: SimulationEvent[] }) | null = null;
@@ -719,6 +720,12 @@
     const id = appliedPlaybackId;
     try {
       while (playbackQueue.length && !paused && !disposed && id === appliedPlaybackId) {
+        const next = playbackQueue[0];
+        if (next.type === 'instructionExecuted' && stopBeforeInstruction(next.instructionId)) {
+          // Leave the instruction queued until the parent's pause reaches the stage.
+          await tick();
+          return;
+        }
         const event = playbackQueue.shift();
         if (event) {
           await animateEvent(event);

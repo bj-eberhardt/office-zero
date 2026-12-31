@@ -243,6 +243,7 @@ test('shows the full level five command guide on a desktop viewport', async ({ p
 
   const guide = page.getByTestId('command-guide');
   await expect(guide.getByTestId('command-guide-entry')).toHaveCount(7);
+  await expect(guide.getByTestId('breakpoint-help')).toBeInViewport({ ratio: 1 });
   expect((await guide.boundingBox())!.width).toBeGreaterThan(700);
   const entries = guide.getByTestId('command-guide-entries');
   expect(await entries.evaluate((element) => element.scrollHeight - element.clientHeight)).toBe(0);
